@@ -1,7 +1,3 @@
-<p align="center">
-  <img src="assets/images/banner.svg" alt="Cartridge Compass Skills: understand your SFCC project before coding" width="720">
-</p>
-
 # Cartridge Compass Skills
 
 **Cartridge Compass Skills**: agent skills that help AI coding agents work correctly in Salesforce B2C Commerce (SFCC) projects. Works with Claude Code, Cursor, GitHub Copilot and Codex.
