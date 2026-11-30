@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- New `install.cjs` entry point. It checks the Node.js version first and prints a clear message, instead of the `ERR_REQUIRE_ESM` crash old Node versions gave.
+- `npx github:gauravkr-io/cartridge-compass-skills --agent <name>` installs without cloning. The clone route still works.
+- The installer warns when the skills are already installed in another agent folder.
+- The installer warns when the active Node.js is older than 22.19, the version the Salesforce B2C Developer Tooling and `b2c-dx-mcp` need. The warning never blocks the install.
+- `--dir` now expands a leading `~`.
+- SETUP, README, UPGRADING and TROUBLESHOOTING give separate macOS and Windows (PowerShell) commands, and clone into `~/cartridge-compass-skills` / `$HOME\cartridge-compass-skills`.
+
 ## 1.0.2 (2026-11-16)
 
 - License changed from MIT to a proprietary commercial license (all rights reserved). Individual and team licenses are described in `LICENSE.txt`.

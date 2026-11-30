@@ -13,6 +13,8 @@ They complement Salesforce's official [B2C Developer Tooling](https://github.com
 
 ![Cartridge Compass Skills overview: project intelligence for AI coding agents working on Salesforce B2C Commerce](assets/images/overview.png)
 
+> New here? Go to [Quick start](#quick-start), or read the complete [SETUP.md](SETUP.md) guide.
+
 ## How it works
 
 ![Repositories flow through discovery, architecture detection and cartridge resolution into agent context](docs/images/how-it-works.svg)
@@ -51,13 +53,41 @@ Four of the skills bundle `compass.mjs`, a read-only script with no dependencies
 
 ## Quick start
 
-Requirements: Node.js 18.17 or newer and an agent that reads the [Agent Skills](https://agentskills.io/) format.
+> **Full step-by-step guide for macOS and Windows: [SETUP.md](SETUP.md).** It covers prerequisites, choosing the folder, site configuration, validation, updating and removing. Start there if anything below is unclear.
+
+Requirements: [Node.js](https://nodejs.org) 18.17 or newer and an agent that reads the [Agent Skills](https://agentskills.io/) format. Check with `node --version`. To also use Salesforce's B2C Developer Tooling (`b2c-dx-mcp`) with your agent, you need Node.js 22.19 or later. The installer warns you if yours is older.
+
+Open your terminal in the SFCC project folder (or the folder that contains your repositories), then pick one way.
+
+### Option A: one command, no clone
+
+Works the same on macOS, Linux and Windows. Needs Git installed.
 
 ```bash
-git clone https://github.com/gauravkr-io/cartridge-compass-skills.git
-cd /path/to/your/sfcc/project
-node /path/to/cartridge-compass-skills/install.mjs --agent claude
+npx github:gauravkr-io/cartridge-compass-skills --agent claude
 ```
+
+### Option B: clone once, then install
+
+**macOS or Linux** (Terminal):
+
+```bash
+git clone https://github.com/gauravkr-io/cartridge-compass-skills.git ~/cartridge-compass-skills
+cd /path/to/your/sfcc/project
+node ~/cartridge-compass-skills/install.cjs --agent claude
+```
+
+**Windows** (PowerShell):
+
+```powershell
+git clone https://github.com/gauravkr-io/cartridge-compass-skills.git $HOME\cartridge-compass-skills
+cd "D:\path\to\your\sfcc\project"
+node "$HOME\cartridge-compass-skills\install.cjs" --agent claude
+```
+
+On Windows, always use `$HOME` and not `~` when you pass a path to `node` or `git`. PowerShell does not expand `~` for them.
+
+Add `--dry-run` to either option to preview without changing anything.
 
 | Agent | Flag | Installs into |
 |---|---|---|
@@ -72,7 +102,7 @@ Start a new agent session and ask: *"Orient yourself in this SFCC project."*
 
 ![Clone, install, configure, start coding](docs/images/quick-start.svg)
 
-Nothing else is required. The full walkthrough is in [SETUP.md](SETUP.md).
+Nothing else is required. For the complete guide, including site configuration and troubleshooting, read [SETUP.md](SETUP.md).
 
 ## Tell it about your sites
 
@@ -160,7 +190,7 @@ Static analysis sees local code. It does not see computed route or template name
 
 | Guide | For |
 |---|---|
-| [SETUP.md](SETUP.md) | Installing and configuring, step by step |
+| **[SETUP.md](SETUP.md)** | **Complete setup guide for macOS and Windows, step by step** |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | How it is built and why |
 | [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) | Common problems and fixes |
 | [docs/UPGRADING.md](docs/UPGRADING.md) | Versions and updates |
@@ -168,9 +198,18 @@ Static analysis sees local code. It does not see computed route or template name
 
 ## Updates
 
+macOS or Linux:
+
 ```bash
-git -C /path/to/cartridge-compass-skills pull
-node /path/to/cartridge-compass-skills/install.mjs --agent claude
+git -C ~/cartridge-compass-skills pull
+node ~/cartridge-compass-skills/install.cjs --agent claude
+```
+
+Windows (PowerShell):
+
+```powershell
+git -C "$HOME\cartridge-compass-skills" pull
+node "$HOME\cartridge-compass-skills\install.cjs" --agent claude
 ```
 
 Running the installer again replaces the installed skills with the new version.

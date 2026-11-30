@@ -3,7 +3,7 @@
 | Symptom | Cause | Fix |
 |---|---|---|
 | The agent does not use a skill | The session started before the install, or the skills are in a folder this agent does not read | Start a new session. Check the folder table in SETUP.md |
-| Every skill appears twice | Installed into two folders the same agent reads | Uninstall from one: `install.mjs --agent <name> --uninstall` |
+| Every skill appears twice | Installed into two folders the same agent reads | Uninstall from one: `install.cjs --agent <name> --uninstall` |
 | A skill is missing in GitHub Copilot | The folder name and the `name` in `SKILL.md` differ | Do not rename skill folders. Reinstall |
 | `Cartridge paths: NOT CONFIGURED` | No sites file and no `site.xml` found | Add `compass.sites.json` (SETUP.md step 6) or pass `--path` |
 | `0 repositories` or `0 cartridges` | `--root` points at the wrong folder | Pass the folder that contains your repositories |
@@ -14,3 +14,9 @@
 | The scan stopped after 60,000 files | A very large workspace | Pass narrower `--root` folders |
 | `skipped <skill>: a different skill with this name is already there` | A skill with the same name from another source | Rename or remove the other skill, or install with `--skills` |
 | The script fails with a syntax error | Node.js older than 18 | `node --version`, then upgrade |
+| `ERR_REQUIRE_ESM`, or `Must use import to load ES Module` | Node.js is too old (for example version 12) and you ran `install.mjs` | Install Node.js 18.17 or newer from nodejs.org, reopen the terminal, and run `install.cjs` |
+| `Cannot find module 'D:\...\~\tools\...'` on Windows | PowerShell does not expand `~` when it passes a path to `node` | Use `$HOME\cartridge-compass-skills\install.cjs` instead of `~/...` |
+| `git clone` on Windows created a folder named `~` inside the current folder | Same cause, `~` is not expanded for `git` | Delete that `~` folder and clone to `$HOME\cartridge-compass-skills` |
+| `node` is not recognized (Windows) | Node.js is not installed, or the terminal was opened before installing | Install Node.js LTS from nodejs.org and open a new PowerShell window |
+| Path with spaces fails (Windows) | The path is not quoted | Wrap it in double quotes: `cd "D:\azadea new"` |
+| Installer warns about Node.js 22.19 | The Salesforce B2C Developer Tooling and `b2c-dx-mcp` need Node.js 22.19 or newer. The skills do not | Ignore it if you only use the skills. Otherwise upgrade Node.js from nodejs.org and reopen the terminal |

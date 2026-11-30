@@ -10,7 +10,7 @@
 <g fill="#0f172a" font-size="17" font-weight="700"><text x="130" y="116">Clone</text><text x="370" y="116">Install</text><text x="610" y="116">Configure</text><text x="860" y="116">Start coding</text></g>
 <g fill="#475569" font-size="13" font-family="ui-monospace,Menlo,Consolas,monospace">
 <text x="130" y="142">git clone</text>
-<text x="370" y="142">install.mjs --agent</text>
+<text x="370" y="142">install.cjs --agent</text>
 <text x="610" y="142">compass.sites.json</text>
 <text x="860" y="142" font-family="system-ui,sans-serif">"Orient yourself"</text></g>
 <text x="610" y="160" fill="#64748b" font-size="12" font-family="system-ui,sans-serif">optional</text>

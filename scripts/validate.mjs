@@ -92,7 +92,7 @@ for (const name of names) {
   }
 }
 
-const required = ['README.md', 'SETUP.md', 'CHANGELOG.md', 'CONTRIBUTING.md', 'SECURITY.md', 'LICENSE.txt', 'templates/AGENTS.snippet.md', 'install.mjs', 'src/compass.mjs'];
+const required = ['README.md', 'SETUP.md', 'CHANGELOG.md', 'CONTRIBUTING.md', 'SECURITY.md', 'LICENSE.txt', 'templates/AGENTS.snippet.md', 'install.mjs', 'install.cjs', 'src/compass.mjs'];
 const docs = fs.readdirSync(path.join(ROOT, 'docs')).filter((f) => f.endsWith('.md')).map((f) => `docs/${f}`);
 for (const f of [...required, ...docs]) {
   const full = path.join(ROOT, f);
