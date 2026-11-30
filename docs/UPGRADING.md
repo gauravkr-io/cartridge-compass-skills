@@ -34,10 +34,6 @@ If you edited an installed skill, your edits are replaced. Keep project-specific
 
 Your `compass.sites.json` is never touched.
 
-## Coming from the open-source Cartridge Compass kit
-
-The two can be used together. The kit generates project documentation and Claude Code permissions. The skills answer questions on demand in any agent. The script reads the kit's `docs/ai/site-map.json` as it is, so no site configuration needs to be repeated.
-
 ## Rolling back
 
 Check out the previous tag in the package folder and run the installer again.

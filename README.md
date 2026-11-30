@@ -117,7 +117,7 @@ Without cartridge paths the skills still work and say that precedence is unknown
 }
 ```
 
-Site import data with `sites/<id>/site.xml` in a repository is picked up automatically. So is `docs/ai/site-map.json` from the open-source [Cartridge Compass](https://github.com/gauravkr-io/cartridge-compass) kit.
+You can skip this file if your repositories already contain site import data (`sites/<id>/site.xml`). The cartridge paths are read from there automatically. A `docs/ai/site-map.json` file in the same shape is also read. See [SETUP.md](SETUP.md) step 6 for the full lookup order.
 
 ## See it work
 
