@@ -3,6 +3,9 @@
   "version": "1.0.2",
   "description": "Agent skills for Salesforce B2C Commerce (SFCC) development. Work in Claude Code, Cursor, GitHub Copilot, Codex and other agents that read the Agent Skills format.",
   "type": "module",
+  "bin": {
+    "cartridge-compass-skills": "install.cjs"
+  },
   "private": true,
   "scripts": {
     "build": "node scripts/build.mjs",

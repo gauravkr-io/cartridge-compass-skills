@@ -2,7 +2,9 @@
 
 From a clean machine to an SFCC-aware agent session. Each step is marked **Required**, **Recommended** or **Optional**. Skipping an optional step never breaks anything. It only means the agent treats that information as unknown.
 
-Commands are for macOS and Linux. On Windows use the same commands in PowerShell with Windows paths. Quote paths that contain spaces.
+Every command is shown twice: **macOS or Linux** (Terminal) and **Windows** (PowerShell). Use the one for your system. Quote paths that contain spaces.
+
+Two Windows rules that avoid most problems: write `$HOME\...` instead of `~/...` when you pass a path to `node` or `git`, and use backslashes in paths.
 
 ## 1. Prerequisites
 
@@ -11,14 +13,24 @@ Commands are for macOS and Linux. On Windows use the same commands in PowerShell
 | Node.js 18.17 or newer | Required | `node --version` |
 | Git | Required | `git --version` |
 | A coding agent that reads Agent Skills | Required | Claude Code, Cursor, GitHub Copilot or Codex |
-| Salesforce B2C CLI | Optional | `b2c --version`. Needs Node.js 22.16 or newer |
+| Salesforce B2C CLI | Optional | `b2c --version`. The B2C Developer Tooling and its MCP server (`b2c-dx-mcp`) need Node.js 22.19 or newer |
 
-## 2. Get the package (Required)
+## 2. Get the package (Required unless you use the npx option)
 
-Clone it anywhere outside your SFCC repositories. It is copied into projects by the installer, so its own location does not matter.
+Shortcut: skip the clone by running `npx github:gauravkr-io/cartridge-compass-skills --agent claude` from your start folder. It works the same on every system and needs Node.js and Git. All options below apply to it too. Otherwise, clone as follows.
+
+Clone it anywhere outside your SFCC repositories. The installer copies skills into your projects, so its own location does not matter.
+
+macOS or Linux:
 
 ```bash
-git clone https://github.com/gauravkr-io/cartridge-compass-skills.git ~/tools/cartridge-compass-skills
+git clone https://github.com/gauravkr-io/cartridge-compass-skills.git ~/cartridge-compass-skills
+```
+
+Windows (PowerShell):
+
+```powershell
+git clone https://github.com/gauravkr-io/cartridge-compass-skills.git $HOME\cartridge-compass-skills
 ```
 
 ## 3. Choose where to install (Required)
@@ -34,11 +46,23 @@ For several repositories, starting the agent in the parent folder lets one sessi
 
 ## 4. Preview and install (Required)
 
+macOS or Linux:
+
 ```bash
 cd /path/to/start/folder
-node ~/tools/cartridge-compass-skills/install.mjs --agent claude --dry-run
-node ~/tools/cartridge-compass-skills/install.mjs --agent claude
+node ~/cartridge-compass-skills/install.cjs --agent claude --dry-run
+node ~/cartridge-compass-skills/install.cjs --agent claude
 ```
+
+Windows (PowerShell):
+
+```powershell
+cd "D:\path\to\start\folder"
+node "$HOME\cartridge-compass-skills\install.cjs" --agent claude --dry-run
+node "$HOME\cartridge-compass-skills\install.cjs" --agent claude
+```
+
+The first command only shows what would happen. The second installs.
 
 | Agent | Flag | Project folder | User folder with `--scope user` |
 |---|---|---|---|
@@ -61,14 +85,21 @@ The installer copies skill folders and nothing else. It never overwrites or remo
 
 ### Claude Code plugin route (Optional)
 
-Instead of the installer, Claude Code can load the package as a plugin:
+Instead of the installer, Claude Code can load the package as a plugin. Use one route, not both.
+
+macOS or Linux:
 
 ```bash
-claude plugin marketplace add ~/tools/cartridge-compass-skills
+claude plugin marketplace add ~/cartridge-compass-skills
 claude plugin install compass-skills@cartridge-compass-skills
 ```
 
-Use one route, not both.
+Windows (PowerShell):
+
+```powershell
+claude plugin marketplace add "$HOME\cartridge-compass-skills"
+claude plugin install compass-skills@cartridge-compass-skills
+```
 
 ## 5. Commit or ignore the installed skills (Recommended)
 
@@ -107,12 +138,16 @@ To add them by hand, create `compass.sites.json` in the start folder. Copy each 
 Skills load when a task matches their description. To also remind the agent in every session, add the short block to `AGENTS.md`:
 
 ```bash
-node ~/tools/cartridge-compass-skills/install.mjs --agent claude --agents-md
+node ~/cartridge-compass-skills/install.cjs --agent claude --agents-md
 ```
+
+On Windows: `node "$HOME\cartridge-compass-skills\install.cjs" --agent claude --agents-md`
 
 The block sits between markers. Your own content in `AGENTS.md` is not changed, and running the command again does not duplicate it. Claude Code reads `CLAUDE.md`, so copy the block there if you do not use `AGENTS.md`.
 
 ## 8. Salesforce B2C CLI (Optional)
+
+To use the Salesforce B2C Developer Tooling (`b2c-dx-mcp`) with Claude, you need Node.js 22.19 or later. The installer prints a warning when your active Node.js is older. The skills themselves only need Node.js 18.17.
 
 The skills work without it. With it, `sfcc-verify-api` checks APIs through `b2c docs`, and `sfcc-what-runs` uses the preview `b2c project` commands for a deeper trace.
 
@@ -124,7 +159,7 @@ Keep `dw.json` out of version control. The skills never read it. For investigati
 
 ## 9. Validate (Required)
 
-Run the script directly:
+Run the script directly from the start folder. The same command works on macOS, Linux and Windows:
 
 ```bash
 node .claude/skills/sfcc-orient/scripts/compass.mjs overview --root .
@@ -148,17 +183,34 @@ See [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md).
 
 ## 11. Updating
 
+macOS or Linux:
+
 ```bash
-git -C ~/tools/cartridge-compass-skills pull
-node ~/tools/cartridge-compass-skills/install.mjs --agent claude
+git -C ~/cartridge-compass-skills pull
+node ~/cartridge-compass-skills/install.cjs --agent claude
+```
+
+Windows (PowerShell):
+
+```powershell
+git -C "$HOME\cartridge-compass-skills" pull
+node "$HOME\cartridge-compass-skills\install.cjs" --agent claude
 ```
 
 See [docs/UPGRADING.md](docs/UPGRADING.md).
 
 ## 12. Removing
 
+macOS or Linux:
+
 ```bash
-node ~/tools/cartridge-compass-skills/install.mjs --agent claude --uninstall
+node ~/cartridge-compass-skills/install.cjs --agent claude --uninstall
+```
+
+Windows (PowerShell):
+
+```powershell
+node "$HOME\cartridge-compass-skills\install.cjs" --agent claude --uninstall
 ```
 
 Add `--agents-md` to also remove the block from `AGENTS.md`. Your `compass.sites.json` is yours and is left in place.

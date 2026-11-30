@@ -12,10 +12,20 @@ One version number covers the package, the Claude Code plugin manifest and every
 
 ## Upgrading
 
+macOS or Linux:
+
 ```bash
-git -C /path/to/cartridge-compass-skills pull
+git -C ~/cartridge-compass-skills pull
 cd /path/to/your/project
-node /path/to/cartridge-compass-skills/install.mjs --agent claude
+node ~/cartridge-compass-skills/install.cjs --agent claude
+```
+
+Windows (PowerShell):
+
+```powershell
+git -C "$HOME\cartridge-compass-skills" pull
+cd "D:\path\to\your\project"
+node "$HOME\cartridge-compass-skills\install.cjs" --agent claude
 ```
 
 The installer replaces each installed skill folder with the new version. Start a new agent session afterwards.

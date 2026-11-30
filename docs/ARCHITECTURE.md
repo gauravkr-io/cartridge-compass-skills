@@ -9,6 +9,7 @@ skills/<name>/SKILL.md       instructions an agent loads when a task matches
 skills/<name>/scripts/       compass.mjs, copied into the skills that need facts
 skills/<name>/references/    detail an agent reads only when needed
 src/compass.mjs              the single source of the script
+install.cjs                  checks the Node.js version, then runs install.mjs
 install.mjs                  copies skills into an agent's folder
 scripts/build.mjs            copies src/compass.mjs and LICENSE.txt into the skills
 scripts/validate.mjs         checks every skill against the Agent Skills specification

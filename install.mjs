@@ -22,7 +22,8 @@ TARGETS.codex = TARGETS.agents;
 
 const HELP = `Install Cartridge Compass Skills
 
-Usage: node install.mjs --agent <name> [options]
+Usage: node install.cjs --agent <name> [options]
+   or: npx github:gauravkr-io/cartridge-compass-skills --agent <name> [options]
 
   --agent <name>    claude, cursor, copilot, codex or agents
   --scope <scope>   project (default): into the current folder. user: into your home folder
@@ -39,6 +40,13 @@ ${Object.entries(TARGETS).filter(([k]) => k !== 'codex').map(([k, t]) => `  ${k.
 Install into ONE folder per project. Cursor and Copilot also read .claude/skills and .agents/skills,
 so installing twice makes every skill appear twice.
 `;
+
+// PowerShell and cmd do not expand ~ for programs, so do it here.
+function expandHome(value) {
+  if (value === '~') return os.homedir();
+  if (/^~[\\/]/.test(value)) return path.join(os.homedir(), value.slice(2));
+  return value;
+}
 
 function fail(message) {
   console.error(`install: ${message}`);
@@ -66,6 +74,31 @@ const isOurs = (dir) => {
   }
 };
 
+// Cursor and Copilot also read .claude/skills and .agents/skills, so a second copy shows every skill twice.
+function warnAboutOtherCopies(base, scope, dest) {
+  const folders = new Set(Object.values(TARGETS).map((t) => path.join(base, t[scope])));
+  const others = [...folders].filter((folder) => {
+    if (folder === dest || !fs.existsSync(folder)) return false;
+    return fs.readdirSync(folder).some((name) => isOurs(path.join(folder, name)));
+  });
+  if (!others.length) return;
+  console.log('\nWarning: these skills are also installed in:');
+  for (const folder of others) console.log(`  ${folder}`);
+  console.log('An agent that reads more than one of these folders will show every skill twice.');
+  console.log('Keep one copy. Remove another with: --agent <name> --uninstall');
+}
+
+// The skills run on Node 18.17+, but the Salesforce B2C Developer Tooling needs a newer Node.
+const B2C_TOOLING_NODE = [22, 19];
+
+function warnIfNodeTooOldForB2cTooling() {
+  const [major, minor] = process.versions.node.split('.').map(Number);
+  if (major > B2C_TOOLING_NODE[0] || (major === B2C_TOOLING_NODE[0] && minor >= B2C_TOOLING_NODE[1])) return;
+  console.log(`\nWarning: you are running Node.js ${process.versions.node}.`);
+  console.log(`To use the Salesforce B2C Developer Tooling (b2c CLI and the b2c-dx-mcp MCP server) with your agent, you need Node.js ${B2C_TOOLING_NODE.join('.')} or later.`);
+  console.log('The skills themselves work fine on this version. Upgrade from https://nodejs.org if you plan to use the b2c tooling or MCP connection.');
+}
+
 function main() {
   const opts = parse(process.argv.slice(2));
   const available = fs.readdirSync(path.join(HERE, 'skills')).filter((n) => fs.existsSync(path.join(HERE, 'skills', n, 'SKILL.md'))).sort();
@@ -78,7 +111,7 @@ function main() {
   const unknown = wanted.filter((s) => !available.includes(s));
   if (unknown.length) fail(`unknown skills: ${unknown.join(', ')}. Run with --list.`);
 
-  const base = opts.scope === 'user' ? os.homedir() : path.resolve(opts.dir || '.');
+  const base = opts.scope === 'user' ? os.homedir() : path.resolve(expandHome(opts.dir || '.'));
   if (!fs.existsSync(base)) fail(`folder does not exist: ${base}`);
   const dest = path.join(base, target[opts.scope]);
   const dry = opts['dry-run'] ? '[dry run] ' : '';
@@ -121,6 +154,8 @@ function main() {
       console.log(`  ${opts.uninstall ? 'removed block from' : 'updated  '} AGENTS.md`);
     }
   }
+  if (!opts.uninstall) warnAboutOtherCopies(base, opts.scope, dest);
+  if (!opts.uninstall && !opts['dry-run']) warnIfNodeTooOldForB2cTooling();
   if (!opts.uninstall) console.log('\nStart a new agent session, then ask: "Orient yourself in this SFCC project."');
 }
 
