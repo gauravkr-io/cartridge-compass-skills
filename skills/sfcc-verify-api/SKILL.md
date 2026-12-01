@@ -4,7 +4,7 @@ description: Stop invented or outdated platform usage in Salesforce B2C Commerce
 license: Proprietary. LICENSE.txt has complete terms
 metadata:
   author: cartridge-compass
-  version: "1.0.2"
+  version: "1.1.0"
 ---
 
 # Verify before you write

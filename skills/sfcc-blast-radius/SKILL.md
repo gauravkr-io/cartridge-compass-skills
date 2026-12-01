@@ -4,7 +4,7 @@ description: Work out what a code change will affect in a Salesforce B2C Commerc
 license: Proprietary. LICENSE.txt has complete terms
 metadata:
   author: cartridge-compass
-  version: "1.0.2"
+  version: "1.1.0"
 ---
 
 # Blast radius before a change

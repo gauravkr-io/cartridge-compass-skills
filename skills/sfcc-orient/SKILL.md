@@ -4,7 +4,7 @@ description: Map a Salesforce B2C Commerce (SFCC) workspace before working in it
 license: Proprietary. LICENSE.txt has complete terms
 metadata:
   author: cartridge-compass
-  version: "1.0.2"
+  version: "1.1.0"
 ---
 
 # Orient in an SFCC workspace

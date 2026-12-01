@@ -4,7 +4,7 @@ description: Plan and make a code change in a Salesforce B2C Commerce (SFCC) pro
 license: Proprietary. LICENSE.txt has complete terms
 metadata:
   author: cartridge-compass
-  version: "1.0.2"
+  version: "1.1.0"
 ---
 
 # Make a safe change in an SFCC project
