@@ -4,7 +4,7 @@ description: Guard rails for anything that touches a Salesforce B2C Commerce (SF
 license: Proprietary. LICENSE.txt has complete terms
 metadata:
   author: cartridge-compass
-  version: "1.0.2"
+  version: "1.1.0"
 ---
 
 # Instance and credential safety

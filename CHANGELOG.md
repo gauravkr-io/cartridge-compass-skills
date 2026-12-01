@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.1.0 (2026-12-01)
 
 - New `install.cjs` entry point. It checks the Node.js version first and prints a clear message, instead of the `ERR_REQUIRE_ESM` crash old Node versions gave.
 - `npx github:gauravkr-io/cartridge-compass-skills --agent <name>` installs without cloning. The clone route still works.

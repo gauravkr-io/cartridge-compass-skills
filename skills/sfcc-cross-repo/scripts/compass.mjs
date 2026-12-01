@@ -11,7 +11,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-const VERSION = '1.0.2';
+const VERSION = '1.1.0';
 const SKIP_DIRS = new Set(['node_modules', '.git', 'dist', 'build', 'coverage', '.next', '.cache', '.idea', '.vscode', '.turbo', 'out', '.react-router', '.claude', '.cursor', '.agents', '.github', '.sfcc-kit']);
 const NEVER_READ = /(^|\/)(dw\.json|\.env(\..*)?|.*\.(pem|key|p12|pfx|jks))$/;
 const MAX_FILES = 60000;

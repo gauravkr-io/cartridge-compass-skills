@@ -4,7 +4,7 @@ description: Review Salesforce B2C Commerce (SFCC) code changes for the mistakes
 license: Proprietary. LICENSE.txt has complete terms
 metadata:
   author: cartridge-compass
-  version: "1.0.2"
+  version: "1.1.0"
 ---
 
 # Review an SFCC change
