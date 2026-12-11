@@ -1,0 +1,2 @@
+# Keep both developers' entries when two branches append to the log at the same time.
+ENGINEERING-LOG.md merge=union

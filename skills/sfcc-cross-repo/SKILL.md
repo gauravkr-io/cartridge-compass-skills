@@ -4,7 +4,7 @@ description: Reason across several repositories in a Salesforce B2C Commerce (SF
 license: Proprietary. LICENSE.txt has complete terms
 metadata:
   author: cartridge-compass
-  version: "1.1.0"
+  version: "2.0.0"
 ---
 
 # Work across repositories
@@ -52,7 +52,7 @@ When a front-end change needs data or behavior the back end does not provide:
 1. Find the cartridge repository that holds the hook or custom API (overview lists `api-hooks` and `scapi-custom-api`).
 2. Plan both changes together and state the order of deployment. The back end usually ships first and must stay compatible with the storefront version already live.
 3. Check per site that the cartridge with the hook or API is on that site's path.
-4. For framework work in the storefront itself, use Salesforce's official `storefront-next` skills when they are installed.
+4. For framework work in the storefront itself, use Salesforce's official `storefront-next` skills when they are installed. The seams between the storefront and the cartridges, and which official skill owns which topic, are in [references/storefront-next.md](references/storefront-next.md).
 
 In a hybrid storefront some URLs are served by the headless application and others by SFRA or SiteGenesis. Establish which side serves the page before changing anything.
 

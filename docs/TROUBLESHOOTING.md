@@ -19,4 +19,8 @@
 | `git clone` on Windows created a folder named `~` inside the current folder | Same cause, `~` is not expanded for `git` | Delete that `~` folder and clone to `$HOME\cartridge-compass-skills` |
 | `node` is not recognized (Windows) | Node.js is not installed, or the terminal was opened before installing | Install Node.js LTS from nodejs.org and open a new PowerShell window |
 | Path with spaces fails (Windows) | The path is not quoted | Wrap it in double quotes: `cd "D:\azadea new"` |
+| The agent never mentions team context | It is off. That is the default | Ask: "Set up shared team context". See docs/TEAM-CONTEXT.md |
+| `context status` says "not enabled" after setup | `compass.context.local.json` is not in the folder you pass as `--root`, or `"enabled"` is not `true` | Put the file in the project root and check it with `node .claude/skills/sfcc-team-context/scripts/compass.mjs context status --root .` |
+| `context check` reports duplicate entries | A merge kept both copies of an entry | Ask the developers which to keep. Do not pick silently |
+| `context check` warns about `merge=union` | The folder has no `.gitattributes` rule for the log | Create `.gitattributes` from the skill's `assets/gitattributes.template` |
 | Installer warns about Node.js 22.19 | The Salesforce B2C Developer Tooling and `b2c-dx-mcp` need Node.js 22.19 or newer. The skills do not | Ignore it if you only use the skills. Otherwise upgrade Node.js from nodejs.org and reopen the terminal |

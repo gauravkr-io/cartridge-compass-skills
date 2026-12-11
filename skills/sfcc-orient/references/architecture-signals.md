@@ -12,6 +12,7 @@ Use these when the overview reports `unknown` or `low` confidence. One signal al
 | API hooks | `hooks.json` registering `dw.ocapi.*` extension points | These extension points are shared by OCAPI and SCAPI |
 | Storefront Next | `@salesforce/storefront-next-*` dependencies | No cartridge path |
 | PWA Kit | `@salesforce/pwa-kit-*` dependencies | No cartridge path |
+| Commerce App Package (CAP) | `commerce-app.json` at the package root, cartridges under `cartridges/site_cartridges/` and `cartridges/bm_cartridges/`, IMPEX data, optional `storefront-next/` extensions | A distributable unit. Operate on it with `b2c cap validate`, `package`, `install`. The scripts here report it as `commerce-app` |
 | Integration | Cartridge with scripts, services or job steps and no controllers or pipelines | Often shared by many sites |
 | Business Manager extension | `bm_extensions.xml` | Lives on the Business Manager cartridge path |
 

@@ -20,6 +20,7 @@ Open an issue with the command you ran, what you expected and what you got. Remo
 | Change | Steps |
 |---|---|
 | Change the script | Edit `src/compass.mjs`, run `npm run build` to copy it into the skills, add a test in `test/compass.test.mjs` |
+| Re-check against Salesforce tooling | Run `npm run check:upstream`. When it reports a newer CLI, re-check the items in `docs/UPSTREAM.md` and update it |
 | Change a skill | Edit `skills/<name>/SKILL.md`. Keep the body under 500 lines and the description under 1,024 characters. Add a prompt to `evals/triggers.json` when the trigger conditions change |
 | Add a skill | Create `skills/<name>/SKILL.md` with the same frontmatter, add trigger prompts, add it to the README table. Add the name to `SCRIPT_SKILLS` in `scripts/build.mjs` if it runs the script |
 | Support another agent | Add its folders to `TARGETS` in `install.mjs`, with a link to that agent's documentation in the pull request |

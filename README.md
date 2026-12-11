@@ -42,20 +42,29 @@ Each skill below exists to stop one of these.
 | `sfcc-blast-radius` | Which sites does this change reach, and what depends on the file |
 | `sfcc-safe-change` | Where does the code go, which SFRA pattern, how to validate |
 | `sfcc-legacy` | How to change SiteGenesis controllers and pipelines, and prove legacy code is unreachable before removing it |
-| `sfcc-verify-api` | Does this API, hook or endpoint exist, and is it current |
+| `sfcc-verify-api` | Does this API, hook, endpoint or custom attribute exist, is it current, and is this import XML valid |
 | `sfcc-cross-repo` | How do several repositories, and a headless storefront, fit together |
 | `sfcc-review` | Does this change contain an SFCC-specific mistake |
 | `sfcc-instance-safety` | What may be run against an instance without asking |
+| `sfcc-team-context` | Optional. What did earlier work on this project decide and why, shared through Git. Off until you turn it on |
 
-![Nine skills grouped into understand, change, scope and check](docs/images/skills-architecture.svg)
+![Ten skills grouped into understand, change, scope and check](docs/images/skills-architecture.svg)
 
-Four of the skills bundle `compass.mjs`, a read-only script with no dependencies. It resolves these questions for every site at once and groups the sites that share an answer.
+Five of the skills bundle `compass.mjs`, a read-only script with no dependencies. It resolves these questions for every site at once and groups the sites that share an answer.
 
 ## Quick start
 
 > **Full step-by-step guide for macOS and Windows: [SETUP.md](SETUP.md).** It covers prerequisites, choosing the folder, site configuration, validation, updating and removing. Start there if anything below is unclear.
 
-Requirements: [Node.js](https://nodejs.org) 18.17 or newer and an agent that reads the [Agent Skills](https://agentskills.io/) format. Check with `node --version`. To also use Salesforce's B2C Developer Tooling (`b2c-dx-mcp`) with your agent, you need Node.js 22.19 or later. The installer warns you if yours is older.
+Requirements: [Node.js](https://nodejs.org) 18.17 or newer and an agent that reads the [Agent Skills](https://agentskills.io/) format. Check with `node --version`. That is all these skills need.
+
+| You want | Minimum Node.js |
+|---|---|
+| These skills and their script | 18.17 |
+| Salesforce's B2C Developer Tooling (the `b2c` CLI and the `b2c-dx-mcp` server), optional | 22.19 |
+| A Storefront Next project, if you build one | The version in that project. Current projects need 24 |
+
+The B2C Developer Tooling is optional. Without it, every skill still works and the agent falls back to the script, your project code and the official documentation. If your Node.js is older than 22.19, the installer prints a notice and installs normally. Nothing stops or breaks.
 
 Open your terminal in the SFCC project folder (or the folder that contains your repositories), then pick one way.
 
@@ -149,7 +158,26 @@ One command shows that the German site has a `Cart.js` that hides every lower ro
 | Cartridge storefronts | SFRA, SiteGenesis controllers (SGJC), pipelines, classic controllers, and any mix |
 | APIs | SCAPI custom APIs, hooks on `dw.ocapi.*` extension points, OCAPI deprecation guidance |
 | Headless | PWA Kit and Storefront Next, linked to the cartridges they depend on |
+| Packages | Commerce App Packages (`commerce-app.json`), detected and reported |
 | Project shapes | One repository or many, one site or many, shared and brand cartridges |
+
+## Shared team context (optional)
+
+When several developers work on one project, each developer's agent starts with no idea what the others decided. Shared team context is a few small Markdown files in Git, in a folder you choose, that record why meaningful work was done. Before a task the agent reads the entries that matter. After a finished task it proposes one compact entry, and writes it only after you approve the exact text.
+
+It is off until you turn it on, and nothing changes while it is off. It never commits, pushes or creates branches. It reuses an existing `AI-context` style folder instead of making another, and never overwrites one. Ask your agent: "Set up shared team context for this project." Details: [docs/TEAM-CONTEXT.md](docs/TEAM-CONTEXT.md).
+
+## Use it with the official skills
+
+These skills answer project questions. Salesforce's official skills teach how a platform feature works. Install both and the agent uses each where it fits:
+
+```bash
+claude plugin marketplace add SalesforceCommerceCloud/b2c-developer-tooling
+claude plugin install b2c@b2c-developer-tooling
+claude plugin install b2c-cli@b2c-developer-tooling
+```
+
+The table of which official skill to load for which task is in `skills/sfcc-safe-change/references/official-skills.md`, and the agent reads it when it needs it. Other agents: see Salesforce's [Agent Skills guide](https://github.com/SalesforceCommerceCloud/b2c-developer-tooling/blob/main/docs/guide/agent-skills.md).
 
 ## Script commands
 
@@ -162,21 +190,24 @@ One command shows that the German site has a `Cart.js` that hides every lower ro
 | `resolve --file scripts/x.js` | Which copy of a script or model wins, and whether lower copies still run |
 | `hooks --point <name>` | Registrations in cartridge path order per site |
 | `impact <file>` | Sites reached, status per site, and what depends on the file |
+| `metadata --find c_name` | Where a custom attribute, system object extension or custom object type is defined in metadata XML. `Product.c_name` limits it to one object type |
 
 Add `--json` for structured output, `--site A,B` to limit sites, `--path a:b:c` to test one path.
 
 ## How the agent uses it
 
 1. The agent loads only each skill's name and description at startup, about 100 tokens per skill.
-2. When a task matches, it reads that skill's instructions, about 1,000 to 1,300 tokens.
+2. When a task matches, it reads that skill's instructions, about 1,000 to 1,900 tokens.
 3. It runs the bundled script for facts and reads a reference file only when needed.
 4. With Salesforce's `b2c project` command installed, `sfcc-what-runs` feeds it each site's path for a deeper trace.
+5. With `b2c validate` and `b2c security scan` installed, `sfcc-verify-api` and `sfcc-review` use them as local, read-only checks.
 
 ## Safe by design
 
-- The script reads source files only. It never writes.
+- The script reads source files only. It never writes. With team context on, it also reads the context folder and a small local settings file, and runs read-only `git log` and `git status` to check who did the work before a name goes into an entry.
 - It never reads `dw.json`, `.env` files, keys or certificates.
 - It never contacts an instance or the network.
+- `sfcc-instance-safety` tells the agent which `b2c` commands and MCP tools are read-only and which change an instance, and recommends Salesforce's Safety Mode (`READ_ONLY`, `confirm` rules) so the tools enforce it.
 - The installer copies skill folders and never overwrites a skill it did not install.
 - No dependencies.
 
@@ -192,8 +223,11 @@ Static analysis sees local code. It does not see computed route or template name
 |---|---|
 | **[SETUP.md](SETUP.md)** | **Complete setup guide for macOS and Windows, step by step** |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | How it is built and why |
+| [docs/TEAM-CONTEXT.md](docs/TEAM-CONTEXT.md) | Optional shared team context: setup, format, approval workflow, design decisions |
+| [docs/CI.md](docs/CI.md) | Run validation, the security scan and change impact in GitHub Actions |
 | [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) | Common problems and fixes |
 | [docs/UPGRADING.md](docs/UPGRADING.md) | Versions and updates |
+| [docs/UPSTREAM.md](docs/UPSTREAM.md) | Which Salesforce tooling versions the skills were checked against |
 | [CHANGELOG.md](CHANGELOG.md) | What changed in each release |
 
 ## Updates
@@ -219,7 +253,7 @@ Running the installer again replaces the installed skills with the new version.
 - Hook return-value analysis in the script
 - Pipeline start nodes in route resolution
 - Published before-and-after evaluation results on real projects
-- Dedicated guidance for Storefront Next migrations
+- A runner that tests skill triggering against a live agent
 
 ## Contributing
 

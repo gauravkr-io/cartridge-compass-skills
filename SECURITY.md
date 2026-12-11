@@ -9,8 +9,10 @@ Report vulnerabilities privately to the repository owner through GitHub's privat
 | Concern | Protection |
 |---|---|
 | Credentials | The script never opens `dw.json`, `.env` files, `*.pem`, `*.key`, `*.p12`, `*.pfx` or `*.jks`. A test plants a `dw.json` and proves nothing from it is printed |
-| Writing to your project | The script has no write calls. A test proves the folder is unchanged after every command |
+| Writing to your project | The script has no write calls. A test proves the folder is unchanged after every command, including every `context` subcommand. Team context files are written by the agent, only after the developer approves the exact text |
+| Team context content | `context check` rejects common secret patterns and flags personal data before an entry is shown. The developer reads every entry before it is written. The folder is shared through Git, so keep confidential business facts out of it |
 | Network | The script and the installer make no network requests and have no dependencies |
+| Git | Only `context authors` and `context check --entry` run Git, and only read commands (`log`, `status`, `rev-parse`, `config --get`) with optional locks off, so nothing in the repository changes. Commit author names are printed and email addresses never are |
 | Instance changes | None. The script reads local source only. The `sfcc-instance-safety` skill tells agents to ask before any state-changing command |
 | Installer scope | Writes only into the chosen skills folder and, with `--agents-md`, one marked block in `AGENTS.md` |
 | Foreign skills | A skill folder that did not come from this package is never overwritten or removed |

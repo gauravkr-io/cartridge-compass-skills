@@ -12,7 +12,7 @@ const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'compass-install-'));
 const SKILLS = fs.readdirSync(path.join(ROOT, 'skills')).sort();
 
 test('every skill passes the specification checks', () => {
-  assert.match(node(['scripts/validate.mjs']), /9 skills, 0 errors/);
+  assert.match(node(['scripts/validate.mjs']), /10 skills, 0 errors/);
 });
 
 test('each agent gets its own folder and the bundled script runs from there', () => {
