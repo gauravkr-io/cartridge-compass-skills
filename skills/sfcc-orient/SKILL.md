@@ -4,7 +4,7 @@ description: Map a Salesforce B2C Commerce (SFCC) workspace before working in it
 license: Proprietary. LICENSE.txt has complete terms
 metadata:
   author: cartridge-compass
-  version: "1.1.0"
+  version: "1.2.0"
 ---
 
 # Orient in an SFCC workspace
@@ -59,6 +59,17 @@ Unknown: <each gap, and how it limits the task>
 - **"On a site path but not in the scanned code"** means part of the system is invisible to you. Any conclusion about precedence left of those cartridges is uncertain. Say so.
 - **"In the code but on no configured path"** may be Business Manager extensions, job-only cartridges or dead code. Do not call it dead without the reachability checks in the sfcc-legacy skill.
 
+## Looking up metadata
+
+Before code reads or writes a custom attribute or custom object, confirm it is defined in the project:
+
+```bash
+node <skill>/scripts/compass.mjs metadata --find c_giftMessage --root .
+node <skill>/scripts/compass.mjs metadata --find Product.c_giftMessage --root .
+```
+
+It searches metadata XML (the `impex/metadata` namespace) in the scanned folders and reports the object type and file. IDs are case sensitive, and it points out a match that differs only in capitalization. No match means the definition is not in the scanned code. It may exist only on the instance, so ask. Do not assume.
+
 ## Site configuration
 
 The script looks for `docs/ai/site-map.json` or `compass.sites.json` under a root, or takes `--sites <file>`:
@@ -76,3 +87,5 @@ The script looks for `docs/ai/site-map.json` or `compass.sites.json` under a roo
 - Never assume the repository you are in is the whole system.
 - A missing value is unknown. Continue with what is known and name the conclusions that depend on the gap.
 - Architecture signatures are in [references/architecture-signals.md](references/architecture-signals.md). Read it only when detection is unclear.
+- A `commerce-app` result means the repository holds a Commerce App Package. Its cartridges are on no site path until the app is installed, so "on no configured path" is expected for them.
+- For platform how-to questions, hand off to Salesforce's official skills. The table is in the sfcc-safe-change skill, in `references/official-skills.md`.

@@ -1,6 +1,6 @@
 {
   "name": "cartridge-compass-skills",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Agent skills for Salesforce B2C Commerce (SFCC) development. Work in Claude Code, Cursor, GitHub Copilot, Codex and other agents that read the Agent Skills format.",
   "type": "module",
   "bin": {
@@ -11,7 +11,8 @@
     "build": "node scripts/build.mjs",
     "validate": "node scripts/validate.mjs",
     "test": "node --test",
-    "check": "npm run build && npm run validate && npm test"
+    "check": "npm run build && npm run validate && npm test",
+    "check:upstream": "node scripts/check-upstream.mjs"
   },
   "engines": {
     "node": ">=18.17"

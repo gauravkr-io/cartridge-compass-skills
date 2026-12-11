@@ -4,7 +4,7 @@ description: Work out what a code change will affect in a Salesforce B2C Commerc
 license: Proprietary. LICENSE.txt has complete terms
 metadata:
   author: cartridge-compass
-  version: "1.1.0"
+  version: "1.2.0"
 ---
 
 # Blast radius before a change
@@ -46,6 +46,7 @@ When several repositories sit side by side, use the folder that contains them as
    - `server.append` on a route whose original chain calls a service or third party, which would now run twice
    - references from Business Manager configuration, content assets, Page Designer data, job definitions and other repositories
    - a headless storefront that calls a custom API or relies on a hook in this cartridge
+   - a Commerce App Package that ships this cartridge, which would carry the change to every instance that installs the app
 5. Write the impact statement before the change.
 
 ## Impact statement

@@ -4,7 +4,7 @@ description: Find which code actually runs in a Salesforce B2C Commerce (SFCC) p
 license: Proprietary. LICENSE.txt has complete terms
 metadata:
   author: cartridge-compass
-  version: "1.1.0"
+  version: "1.2.0"
 ---
 
 # What runs, on which site
@@ -31,6 +31,8 @@ node <skill>/scripts/compass.mjs resolve --template checkout/cart
 node <skill>/scripts/compass.mjs resolve --file scripts/helpers/cartHelpers.js
 node <skill>/scripts/compass.mjs hooks --point dw.order.calculate
 ```
+
+`resolve --file` works for any file under `cartridge/`, including form definitions. For a form, use the path as stored, for example `forms/default/billing.xml`.
 
 Add `--site A,B` to limit the sites, or `--path a:b:c` to test one explicit cartridge path.
 
@@ -59,6 +61,18 @@ SFCC_CARTRIDGES="$(node <skill>/scripts/compass.mjs sites --export Shop_US)" b2c
 ```
 
 Run it once per distinct group from the compass output, not once per site. If `b2c project` is not available, the compass result stands by itself.
+
+What each tool adds:
+
+| Question | Use |
+|---|---|
+| Which sites get which answer | compass. The official tool takes one path at a time |
+| Which middleware runs for a route, in order, and which cartridge each step comes from | `b2c project endpoints get <Route>` |
+| Routes that use or lack a middleware, such as `csrfProtection` | `b2c project endpoints list --uses <middleware>` |
+| Hook registrations with a missing script or function | `b2c project hooks list --issues` |
+| Custom API endpoints and job steps, with problems flagged | `b2c project apis list`, `b2c project job-steps list` |
+
+If the two disagree, report both and say which input each used. The official tool takes its path from `dw.json`, `SFCC_CARTRIDGES` or `site.xml`. Never read `dw.json` yourself to find out.
 
 ## Rules that decide the answer
 

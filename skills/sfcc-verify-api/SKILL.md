@@ -4,7 +4,7 @@ description: Stop invented or outdated platform usage in Salesforce B2C Commerce
 license: Proprietary. LICENSE.txt has complete terms
 metadata:
   author: cartridge-compass
-  version: "1.1.0"
+  version: "1.2.0"
 ---
 
 # Verify before you write
@@ -24,9 +24,10 @@ Use the first tier that applies.
 | 1 | The project already uses it the same way | Cite the file and line | That it exists. Not that it is current |
 | 2 | A `dw.*` class or method not yet used here | `b2c docs read dw.catalog.ProductMgr` | Signature and deprecation status |
 | 3 | An endpoint, hook, custom API rule or XML element | `b2c docs search "<topic>"`, `b2c docs schema <name>` | Official guide or schema |
+| 3b | An import or export XML file you wrote or changed | `b2c validate <path>`, or the `validate_xml_schema` MCP tool | The file is well formed and matches the schema. Not that the data is right |
 | 4 | None of the above works | Say exactly: "This could not be verified from the project code or official Salesforce documentation." | Nothing. Do not write code that depends on it |
 
-`b2c docs` is part of the Salesforce B2C CLI and reads documentation bundled with the CLI, so it works offline. If the CLI is not installed, use the official documentation at developer.salesforce.com, or tier 1, or tier 4. Do not fall back to memory and present it as fact.
+`b2c docs` and `b2c validate` are part of the Salesforce B2C CLI and use documentation and schemas bundled with the CLI, so they work offline and need no credentials. If the CLI is not installed, use the official documentation at developer.salesforce.com, or tier 1, or tier 4. Do not fall back to memory and present it as fact.
 
 ## Exists is not the same as current
 
@@ -34,11 +35,23 @@ Old code is full of APIs that still work and are deprecated, for example `dw.svc
 
 ## OCAPI and SCAPI
 
-- OCAPI is deprecated as of April 2026. It keeps receiving security updates for a limited period and no new features.
+- OCAPI is deprecated as of April 2026. Salesforce has announced no end-of-life date, and says any future date would come at least two years after a formal retirement decision. Treat it as maintained for security and not extended with new features. Check the OCAPI versioning and deprecation policy before quoting a timeline.
 - Do not add new OCAPI endpoints, OCAPI-only settings or new OCAPI client calls without the user's explicit agreement. Propose the SCAPI equivalent. Salesforce publishes an OCAPI to SCAPI resource mapping in "Why Use SCAPI".
 - Hook extension points named `dw.ocapi.shop.*` are shared by OCAPI and SCAPI. Existing hooks with those names are not made obsolete by the deprecation.
 - Server-side customization for a headless storefront is done with hooks and SCAPI custom APIs in cartridges.
 - A SCAPI custom API has `cartridge/rest-apis/<api-name>/schema.yaml`, `api.json` and the implementing script. Check registration with `b2c scapi custom status` when an instance is available.
+
+## Validate XML before it is imported
+
+Import XML is the most common source of failures that look fine in review: a wrong element order, a misspelled attribute, a value of the wrong type. Before you hand over catalog, price book, inventory, custom object, preference or site archive XML, run:
+
+```bash
+b2c validate path/to/site_template
+```
+
+It checks every file against the bundled XSD for its namespace and exits with a failure if any file is invalid. It never contacts an instance. A file whose namespace has no bundled schema is reported as skipped, so say that it was not checked. The bundled schemas follow one platform version, and newer features may be missing, so a failure on a brand-new element is worth confirming against the documentation before changing the file.
+
+Passing validation does not prove the data is correct. It does not check that referenced products, categories or attributes exist.
 
 ## Project facts are not guessable either
 
@@ -47,7 +60,7 @@ Old code is full of APIs that still work and are deprecated, for example `dw.svc
 | Cartridge path of a site | Site configuration, `site.xml` in import data, `b2c sites cartridges list --site-id <id>`, the user | Unknown. List candidates. Do not order them |
 | Business Manager cartridge path | `b2c sites cartridges list --bm`, the user | Unknown |
 | Site IDs, locales, currencies | Site configuration or import data | Ask |
-| Custom attributes and custom objects | System and custom object metadata XML in the repository | Search the metadata. Do not assume an attribute exists because it would be convenient |
+| Custom attributes and custom objects | System and custom object metadata XML in the repository. `compass.mjs metadata --find <id>` from the sfcc-orient skill searches it, and `--find Product.c_name` limits it to one object type | Search the metadata. Do not assume an attribute exists because it would be convenient. IDs are case sensitive |
 | Service IDs and credentials | Services metadata. Reference where a credential is configured, never its value | Ask |
 | Site preferences | Preferences metadata | Search, then ask |
 

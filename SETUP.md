@@ -10,10 +10,10 @@ Two Windows rules that avoid most problems: write `$HOME\...` instead of `~/...`
 
 | Item | Status | Check |
 |---|---|---|
-| Node.js 18.17 or newer | Required | `node --version` |
+| Node.js 18.17 or newer | Required for these skills | `node --version` |
 | Git | Required | `git --version` |
 | A coding agent that reads Agent Skills | Required | Claude Code, Cursor, GitHub Copilot or Codex |
-| Salesforce B2C CLI | Optional | `b2c --version`. The B2C Developer Tooling and its MCP server (`b2c-dx-mcp`) need Node.js 22.19 or newer |
+| Salesforce B2C CLI | Optional | `b2c --version`. The B2C Developer Tooling, which includes the `b2c` CLI and its MCP server (`b2c-dx-mcp`), needs Node.js 22.19 or newer. You can skip it. See step 8 |
 
 ## 2. Get the package (Required unless you use the npx option)
 
@@ -147,15 +147,35 @@ The block sits between markers. Your own content in `AGENTS.md` is not changed, 
 
 ## 8. Salesforce B2C CLI (Optional)
 
-To use the Salesforce B2C Developer Tooling (`b2c-dx-mcp`) with Claude, you need Node.js 22.19 or later. The installer prints a warning when your active Node.js is older. The skills themselves only need Node.js 18.17.
+**Node.js versions at a glance**
 
-The skills work without it. With it, `sfcc-verify-api` checks APIs through `b2c docs`, and `sfcc-what-runs` uses the preview `b2c project` commands for a deeper trace.
+| Part | Minimum Node.js |
+|---|---|
+| These skills, the installer and `compass.mjs` | 18.17 |
+| Salesforce B2C Developer Tooling: the `b2c` CLI (`@salesforce/b2c-cli`) and the MCP server (`b2c-dx-mcp`) | 22.19 |
+| A Storefront Next project | Set by the project. Current projects need 24 |
+
+Check yours with `node --version`. If it is older than 22.19 and you want the B2C Developer Tooling, install a newer Node.js first, for example with [nvm](https://github.com/nvm-sh/nvm) on macOS and Linux or [nvm-windows](https://github.com/coreybutler/nvm-windows). The installer prints a notice when your active Node.js is older than 22.19. It never blocks the install.
+
+**This step is optional.** If you do not want the B2C Developer Tooling, or cannot upgrade Node.js, skip it. Nothing else in this guide depends on it, and you can add it later.
+
+The skills work fully without it. With it, `sfcc-verify-api` checks APIs through `b2c docs` and import XML through `b2c validate`, `sfcc-what-runs` uses the preview `b2c project` commands for a deeper trace, and `sfcc-review` can run `b2c security scan`. These all run locally, need no credentials and change nothing.
 
 ```bash
 npm install -g @salesforce/b2c-cli
 ```
 
-Keep `dw.json` out of version control. The skills never read it. For investigation work, set Safety Mode in your instance entry: `"safety": { "level": "READ_ONLY" }`.
+Keep `dw.json` out of version control. The skills never read it.
+
+**Recommended: turn on Safety Mode.** It is off by default. The CLI, the VS Code extension and the MCP server all enforce it themselves, so it protects you even when an agent ignores an instruction. For investigation, review and first-time setup, set read-only in your instance entry in `dw.json`:
+
+```json
+"safety": { "level": "READ_ONLY" }
+```
+
+To try it for one terminal session without editing a file, set `SFCC_SAFETY_LEVEL=READ_ONLY` before running `b2c`. To ask before specific actions, such as deploys, add a rule: `"rules": [{ "command": "code:deploy", "action": "confirm" }]`. `b2c setup inspect --verbose` shows what is active. See Salesforce's Safety Mode guide for the full format.
+
+Safety Mode adds limits and grants no access. Switch to `NONE`, or add `allow` rules, only for the instance and the task that need it.
 
 ## 9. Validate (Required)
 

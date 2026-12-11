@@ -13,6 +13,7 @@ install.cjs                  checks the Node.js version, then runs install.mjs
 install.mjs                  copies skills into an agent's folder
 scripts/build.mjs            copies src/compass.mjs and LICENSE.txt into the skills
 scripts/validate.mjs         checks every skill against the Agent Skills specification
+scripts/check-upstream.mjs   compares the recorded Salesforce CLI version with the latest release (network)
 evals/triggers.json          prompts and the skill each one should load
 test/                        script and installer tests
 ```
@@ -51,9 +52,9 @@ test/                        script and installer tests
 
 ### D6. Complement the official tooling
 
-**Decision.** The skills use Salesforce's `b2c project` and `b2c docs` when they are installed and do not reimplement them.
+**Decision.** The skills use Salesforce's `b2c project`, `b2c docs`, `b2c validate` and `b2c security scan` when they are installed and do not reimplement them. For platform how-to topics they hand off to the official skills (`sfcc-safe-change/references/official-skills.md`) instead of copying their content.
 
-**Why.** The official index traces middleware chains and hook behavior in more depth for one cartridge path. This package adds the dimensions it lacks: many sites, several repositories, change impact, legacy code and a verify-first workflow.
+**Why.** Copied platform content goes stale, and the official tools are maintained by the platform owner. `docs/UPSTREAM.md` records the versions checked. The official index traces middleware chains and hook behavior in more depth for one cartridge path. This package adds the dimensions it lacks: many sites, several repositories, change impact, legacy code and a verify-first workflow.
 
 ### D7. Portable by format, not by adapter
 
@@ -76,7 +77,7 @@ Sources are listed in `skills/sfcc-what-runs/references/resolution-rules.md`.
 
 | To add | Where |
 |---|---|
-| A script command | `main()` in `src/compass.mjs`, a test, the command table in README |
+| A script command | `main()` in `src/compass.mjs`, the help text, a test, the command table in README |
 | An architecture signal | `architectureOf()` in `src/compass.mjs` and `skills/sfcc-orient/references/architecture-signals.md` |
 | An agent | `TARGETS` in `install.mjs` |
 | A skill | See CONTRIBUTING.md |

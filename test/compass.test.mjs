@@ -209,3 +209,51 @@ test('an unknown route says not found', () => {
   assert.match(text, /Result: not found/);
   assert.match(text, /No controllers\/Nope\.js/);
 });
+
+const METADATA_XML = `<?xml version="1.0" encoding="UTF-8"?>
+<metadata xmlns="http://www.demandware.com/xml/impex/metadata/2006-10-31">
+    <type-extension type-id="Product">
+        <custom-attribute-definitions>
+            <attribute-definition attribute-id="c_giftMessage"><type>string</type></attribute-definition>
+        </custom-attribute-definitions>
+    </type-extension>
+    <custom-type type-id="Loyalty">
+        <attribute-definitions>
+            <attribute-definition attribute-id="points"><type>int</type></attribute-definition>
+        </attribute-definitions>
+    </custom-type>
+</metadata>
+`;
+
+test('metadata --find reports where an attribute or object type is defined', () => {
+  const root = workspace({ sites: false });
+  put(path.join(root, 'core/meta/product-meta.xml'), METADATA_XML);
+  const attr = run(root, ['metadata', '--find', 'c_giftMessage']);
+  assert.match(attr, /attribute c_giftMessage on Product \(system object extension\)/);
+  assert.match(attr, /core\/meta\/product-meta\.xml:5/);
+  assert.match(run(root, ['metadata', '--find', 'Loyalty']), /object type Loyalty \(custom object type\)/);
+  assert.match(run(root, ['metadata', '--find', 'Loyalty.points']), /attribute points on Loyalty/);
+});
+
+test('metadata --find does not invent a definition and flags a capitalization slip', () => {
+  const root = workspace({ sites: false });
+  put(path.join(root, 'core/meta/product-meta.xml'), METADATA_XML);
+  assert.match(run(root, ['metadata', '--find', 'c_missing']), /No definition found .* Do not assume it exists/);
+  assert.match(run(root, ['metadata', '--find', 'Order.c_giftMessage']), /No definition found/);
+  const slip = run(root, ['metadata', '--find', 'c_giftmessage']);
+  assert.match(slip, /No definition found/);
+  assert.match(slip, /different capitalization[\s\S]*c_giftMessage/);
+});
+
+test('metadata without --find fails with exit code 2', () => {
+  const root = workspace({ sites: false });
+  assert.throws(() => run(root, ['metadata']), (e) => e.status === 2 && /--find/.test(e.stderr.toString()));
+});
+
+test('a commerce-app.json marks the repository as a commerce app', () => {
+  const root = workspace({ sites: false });
+  put(path.join(root, 'integrations/commerce-app.json'), '{"id":"x"}\n');
+  const text = run(root, ['overview']);
+  assert.match(text, /## integrations[\s\S]*commerce-app \(/);
+  assert.doesNotMatch(text.split('## web')[0].split('## legacy')[1] || '', /commerce-app/);
+});

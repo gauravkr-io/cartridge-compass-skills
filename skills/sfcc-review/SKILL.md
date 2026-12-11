@@ -4,7 +4,7 @@ description: Review Salesforce B2C Commerce (SFCC) code changes for the mistakes
 license: Proprietary. LICENSE.txt has complete terms
 metadata:
   author: cartridge-compass
-  version: "1.1.0"
+  version: "1.2.0"
 ---
 
 # Review an SFCC change
@@ -55,12 +55,22 @@ A general code review misses the failures that are particular to SFCC. Run this 
 ## 7. Data, configuration and secrets
 
 - Metadata, services, job definitions and preferences changed with the code must ship together. Ask how they are deployed.
+- Run `b2c validate` on changed import or export XML when the CLI is available. Report files it fails or skips (sfcc-verify-api).
 - No credentials, tokens, client secrets or customer data in code, logs, comments or test fixtures. A `dw.json` or `.env` in the diff is a blocking finding.
 - Logging must not print full request bodies, payment data or personal data.
 
-## 8. Use the official scanner when available
+## 8. Use the official tools when available
 
-When the Salesforce B2C CLI has `b2c security scan` (preview), run it on the changed cartridges and include its findings. It checks route protection using the same project index as `b2c project`.
+These run locally, need no credentials and change nothing. Skip any that the installed CLI does not have, and say which you skipped.
+
+| Tool | What it adds to the review |
+|---|---|
+| `b2c security scan <changed cartridges>` (preview) | Open redirects, query injection, weak crypto, hardcoded credentials, POST routes without CSRF checks. Use `--severity` to filter and `--exclude-reference-cartridges` to leave out SFRA and SiteGenesis reference code |
+| `b2c project hooks list --issues` and `b2c project apis list --issues` | Hook registrations with problems. For custom APIs: no operation matching the `operationId`, a missing implementation script or export, a missing `.public = true`, or the same API defined in more than one cartridge |
+| `b2c project job-steps list` | Job steps whose module is missing or does not export the function |
+| `b2c validate <changed XML>` | Schema errors in metadata and import data |
+
+Findings from a project baseline file (`.b2c-security-baseline.json`) are accepted by the team. Do not report them again, and do not add to the baseline to make a scan pass.
 
 ## Reporting
 

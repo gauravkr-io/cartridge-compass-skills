@@ -4,7 +4,7 @@ description: Plan and make a code change in a Salesforce B2C Commerce (SFCC) pro
 license: Proprietary. LICENSE.txt has complete terms
 metadata:
   author: cartridge-compass
-  version: "1.1.0"
+  version: "1.2.0"
 ---
 
 # Make a safe change in an SFCC project
@@ -56,12 +56,16 @@ Do not replace a deliberate project design because another looks cleaner. If you
 
 A controller file that does not call `server.extend(module.superModule)` hides every route of the lower controllers, including routes it does not define. Details and examples: [references/extension-patterns.md](references/extension-patterns.md).
 
+For how a platform feature works, such as hooks, custom APIs, job steps or metadata, Salesforce's official skills cover the feature itself. Hand off to them using [references/official-skills.md](references/official-skills.md), then return here for the checks above.
+
 For SiteGenesis controllers or pipelines, stop and use the sfcc-legacy skill. SFRA patterns do not work there.
 For a headless storefront, use the sfcc-cross-repo skill. Cartridge rules do not apply to React code.
 
 ## Validate
 
 - Run the project's own lint, unit tests and build, using the commands in its `package.json`. Do not invent commands.
+- If the change touches import or export XML, run `b2c validate` on it when the CLI is available (sfcc-verify-api).
+- If the change touches server-side code, `b2c security scan <cartridge>` is a local, read-only check when the CLI has it.
 - Re-run sfcc-what-runs for the route or file you changed and confirm your copy is in the result for the intended sites.
 - Deploying, activating a code version, importing data and running jobs change an instance. Follow the sfcc-instance-safety skill and ask first.
 

@@ -1,5 +1,27 @@
 # Changelog
 
+## 1.2.0 (2026-12-11)
+
+Nothing is removed or renamed. Every command, option and output from 1.1.0 behaves the same. Run the installer again to get the new skill text and script.
+
+Checked against Salesforce B2C CLI 2.17.0 (see `docs/UPSTREAM.md`).
+
+- `sfcc-instance-safety` now matches the current Safety Mode. It explains levels, `allow`, `block` and `confirm` rules, the first-match order, the shared `safety.json` file, and where approval cannot be asked (CI, piped input, most MCP tools). It recommends `READ_ONLY` for investigation and review.
+- `sfcc-instance-safety` lists more commands and MCP tools as read-only or state-changing, including `b2c validate`, `b2c setup inspect` (never with `--unmask`), `b2c object-types`, `b2c cap`, `scapi_execute` and `site_archive_import`.
+- `sfcc-verify-api` and `sfcc-review` use `b2c validate` and the `validate_xml_schema` MCP tool to check import XML offline before it is handed over.
+- `sfcc-review` uses `b2c security scan`, `b2c project hooks list --issues`, `b2c project apis list` and `b2c project job-steps list`, respects the project's security baseline, and skips tools the installed CLI does not have.
+- `sfcc-what-runs` says when to use compass and when to use `b2c project`, and how to resolve a form definition with `resolve --file`.
+- New `compass.mjs metadata --find <id>` command. It finds where a custom attribute, system object extension or custom object type is defined in metadata XML, supports `Product.c_name`, and flags a match that differs only in capitalization. Used by `sfcc-verify-api` so an agent stops assuming an attribute exists.
+- Commerce App Packages (`commerce-app.json`) are detected and reported as `commerce-app` in the overview.
+- New reference `sfcc-safe-change/references/official-skills.md`. It names the official Salesforce skill to load for each task: building features, running the CLI, operating a live site and Storefront Next.
+- New reference `sfcc-cross-repo/references/storefront-next.md`. It maps where a Storefront Next project and the cartridge back end meet, and which official skill owns each topic. `sfcc-legacy` points to it for hybrid migration.
+- `sfcc-verify-api` no longer implies an OCAPI end-of-life. Salesforce has announced none.
+- New `docs/CI.md` with a GitHub Actions example for `b2c validate`, `b2c security scan` with SARIF, and a change-impact summary, plus how to adopt the scan on an old codebase with a baseline.
+- New `docs/UPSTREAM.md`, `npm run check:upstream` and a weekly workflow that reports when Salesforce publishes a newer CLI than the skills were checked against.
+- SETUP recommends Safety Mode and explains it in a few lines.
+- CI now also tests Node.js 24.
+- 12 more trigger prompts in `evals/triggers.json`, including three that must load no skill.
+
 ## 1.1.0 (2026-12-01)
 
 - New `install.cjs` entry point. It checks the Node.js version first and prints a clear message, instead of the `ERR_REQUIRE_ESM` crash old Node versions gave.

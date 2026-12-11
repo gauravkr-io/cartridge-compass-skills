@@ -11,7 +11,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-const VERSION = '1.1.0';
+const VERSION = '1.2.0';
 const SKIP_DIRS = new Set(['node_modules', '.git', 'dist', 'build', 'coverage', '.next', '.cache', '.idea', '.vscode', '.turbo', 'out', '.react-router', '.claude', '.cursor', '.agents', '.github', '.sfcc-kit']);
 const NEVER_READ = /(^|\/)(dw\.json|\.env(\..*)?|.*\.(pem|key|p12|pfx|jks))$/;
 const MAX_FILES = 60000;
@@ -30,6 +30,7 @@ Commands
   resolve --file scripts/x.js  Which copy of a file (relative to cartridge/) wins, per site
   hooks [--point name]         Hook registrations in cartridge path order, per site
   impact <file>                Which sites a change to this file reaches, and what depends on it
+  metadata --find <id>         Where an attribute, object type or preference ID is defined in metadata XML
 
 Options
   --root <dir>      Folder to scan. Repeatable. Default: current directory
@@ -141,7 +142,7 @@ function listCartridgeFiles(inner) {
 
 function scan(rootArgs) {
   const roots = rootArgs.map((r) => path.resolve(r));
-  const state = { roots, cartridges: [], packages: [], siteXml: [], truncated: false, seen: 0 };
+  const state = { roots, cartridges: [], packages: [], siteXml: [], commerceApps: [], truncated: false, seen: 0 };
   for (const root of roots) {
     if (!fs.existsSync(root) || !fs.statSync(root).isDirectory()) fail(`root is not a folder: ${root}`);
     walkRoot(root, root, state);
@@ -188,6 +189,7 @@ function walkRoot(root, dir, state) {
       }
       if (e.name === 'package.json') state.packages.push({ file: full, repo: repoOf(root, dir) });
       else if (e.name === 'site.xml' && path.basename(path.dirname(dir)) === 'sites') state.siteXml.push(full);
+      else if (e.name === 'commerce-app.json') state.commerceApps.push({ file: full, repo: repoOf(root, dir) });
     }
   }
 }
@@ -511,6 +513,72 @@ function buildImpact(state, sites, byName, target) {
   };
 }
 
+// ---------- metadata ----------
+
+function attributesOf(tag) {
+  const attrs = {};
+  for (const m of tag.matchAll(/([\w:-]+)\s*=\s*"([^"]*)"/g)) attrs[m[1]] = m[2];
+  return attrs;
+}
+
+function listXmlFiles(roots) {
+  const files = [];
+  const walk = (dir) => {
+    if (files.length >= MAX_FILES) return;
+    let entries;
+    try {
+      entries = fs.readdirSync(dir, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const e of entries) {
+      const full = path.join(dir, e.name);
+      if (e.isDirectory()) {
+        if (!SKIP_DIRS.has(e.name)) walk(full);
+      } else if (e.isFile() && e.name.endsWith('.xml')) files.push(full);
+    }
+  };
+  roots.forEach(walk);
+  return files;
+}
+
+/**
+ * Finds definitions of an attribute, system object extension or custom object type in
+ * metadata XML. "Product.c_gift" limits the search to that object type.
+ */
+function findMetadata(roots, query) {
+  const [typeFilter, idPart] = query.includes('.') ? [query.slice(0, query.indexOf('.')), query.slice(query.indexOf('.') + 1)] : [null, query];
+  const result = { query, definitions: [], closeMatches: [], filesRead: 0 };
+  const tagRx = /<(type-extension|custom-type|attribute-definition)\b([^>]*)>/g;
+  for (const file of listXmlFiles(roots)) {
+    const text = readText(file);
+    if (!text.includes('impex/metadata')) continue;
+    result.filesRead++;
+    let currentType = null;
+    let currentKind = null;
+    for (const m of text.matchAll(tagRx)) {
+      const attrs = attributesOf(m[2]);
+      const line = lineOf(text, m.index);
+      const where = toPosix(path.relative(roots.find((r) => file.startsWith(r + path.sep)) || process.cwd(), file));
+      if (m[1] === 'attribute-definition') {
+        const id = attrs['attribute-id'];
+        if (!id || (typeFilter && currentType !== typeFilter)) continue;
+        const hit = { kind: 'attribute', id, objectType: currentType, objectKind: currentKind, file: where, line };
+        if (id === idPart) result.definitions.push(hit);
+        else if (id.toLowerCase() === idPart.toLowerCase()) result.closeMatches.push(hit);
+      } else {
+        currentType = attrs['type-id'] || null;
+        currentKind = m[1] === 'type-extension' ? 'system object extension' : 'custom object type';
+        if (typeFilter || !currentType) continue;
+        const hit = { kind: 'object type', id: currentType, objectType: currentType, objectKind: currentKind, file: where, line };
+        if (currentType === idPart) result.definitions.push(hit);
+        else if (currentType.toLowerCase() === idPart.toLowerCase()) result.closeMatches.push(hit);
+      }
+    }
+  }
+  return result;
+}
+
 // ---------- overview ----------
 
 function architectureOf(state, repo) {
@@ -547,6 +615,7 @@ function architectureOf(state, repo) {
     if (!controllers && !c.files.size) continue;
     if (!controllers && other && ![...c.files.keys()].some((r) => r.startsWith('pipelines/'))) add('integration', 'cartridge without controllers or pipelines', false);
   }
+  if (state.commerceApps.some((a) => repo === a.repo || repo.startsWith(a.repo + path.sep))) add('commerce-app', 'commerce-app.json', true);
   if (collectHooksFor(state, cartridges).some((h) => h.point.startsWith('dw.ocapi.'))) add('api-hooks', 'hooks.json registers dw.ocapi.* extension points', true);
   for (const p of state.packages.filter((x) => x.repo === repo)) {
     const pkg = readJson(p.file);
@@ -773,6 +842,17 @@ function main() {
     if (data.dependents.length > opts.max) out.push(`- ${data.dependents.length - opts.max} more. Use --json or --max.`);
     if (!data.dependents.length) out.push('- None found by static search.');
     out.push('');
+    return print(out, opts, data);
+  }
+
+  if (opts.command === 'metadata') {
+    if (!opts.find) fail('metadata needs --find <id>, for example --find c_giftMessage or --find Product.c_giftMessage.');
+    const data = findMetadata(state.roots, opts.find);
+    const out = [`# Metadata definitions matching "${opts.find}"`, ''];
+    const describe = (d) => `- ${d.kind} ${d.id}${d.kind === 'attribute' ? ` on ${d.objectType || 'an unnamed type'}` : ''} (${d.objectKind || 'unknown kind'})  ${d.file}:${d.line}`;
+    if (data.definitions.length) out.push(`Defined ${data.definitions.length} time(s):`, ...data.definitions.slice(0, opts.max).map(describe), '');
+    else out.push(`No definition found in ${data.filesRead} metadata XML file(s) in the scanned folders. Do not assume it exists.`, 'It may be defined only on the instance, in a repository that was not scanned, or in a file over 768 KB. Ask the user, or check the instance with the read-only "b2c object-types" commands when a sandbox is available.', '');
+    if (data.closeMatches.length) out.push('Same ID with different capitalization (IDs are case sensitive):', ...data.closeMatches.slice(0, opts.max).map(describe), '');
     return print(out, opts, data);
   }
 
