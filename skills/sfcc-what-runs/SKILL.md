@@ -4,7 +4,7 @@ description: Find which code actually runs in a Salesforce B2C Commerce (SFCC) p
 license: Proprietary. LICENSE.txt has complete terms
 metadata:
   author: cartridge-compass
-  version: "1.2.0"
+  version: "2.0.0"
 ---
 
 # What runs, on which site

@@ -4,7 +4,7 @@ description: Reason across several repositories in a Salesforce B2C Commerce (SF
 license: Proprietary. LICENSE.txt has complete terms
 metadata:
   author: cartridge-compass
-  version: "1.2.0"
+  version: "2.0.0"
 ---
 
 # Work across repositories

@@ -32,5 +32,11 @@
   {"skill": "sfcc-safe-change", "query": "How do I write a hook for dw.order.calculate in our SFRA cartridge, and where do I put it?"},
   {"skill": "none", "query": "Write a React component for a product carousel in a plain Vite app."},
   {"skill": "none", "query": "Set up a GitHub Actions workflow that runs my Jest tests on every push."},
-  {"skill": "none", "query": "Explain the difference between a Salesforce Flow and an Apex trigger."}
+  {"skill": "none", "query": "Explain the difference between a Salesforce Flow and an Apex trigger."},
+  {"skill": "sfcc-team-context", "query": "Set up shared team context for this project so our agents know what the others have built."},
+  {"skill": "sfcc-team-context", "query": "Before I change the payment service, check the team context for earlier decisions about payment retries."},
+  {"skill": "sfcc-team-context", "query": "The task is finished and approved. Add what we decided to the engineering log."},
+  {"skill": "sfcc-team-context", "query": "Turn off the shared team context for me, I do not want to use it."},
+  {"skill": "none", "query": "Write release notes for version 2.0 of this package."},
+  {"skill": "none", "query": "Summarize what changed in the last three commits."}
 ]

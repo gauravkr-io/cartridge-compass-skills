@@ -46,10 +46,11 @@ Each skill below exists to stop one of these.
 | `sfcc-cross-repo` | How do several repositories, and a headless storefront, fit together |
 | `sfcc-review` | Does this change contain an SFCC-specific mistake |
 | `sfcc-instance-safety` | What may be run against an instance without asking |
+| `sfcc-team-context` | Optional. What did earlier work on this project decide and why, shared through Git. Off until you turn it on |
 
-![Nine skills grouped into understand, change, scope and check](docs/images/skills-architecture.svg)
+![Ten skills grouped into understand, change, scope and check](docs/images/skills-architecture.svg)
 
-Four of the skills bundle `compass.mjs`, a read-only script with no dependencies. It resolves these questions for every site at once and groups the sites that share an answer.
+Five of the skills bundle `compass.mjs`, a read-only script with no dependencies. It resolves these questions for every site at once and groups the sites that share an answer.
 
 ## Quick start
 
@@ -160,6 +161,12 @@ One command shows that the German site has a `Cart.js` that hides every lower ro
 | Packages | Commerce App Packages (`commerce-app.json`), detected and reported |
 | Project shapes | One repository or many, one site or many, shared and brand cartridges |
 
+## Shared team context (optional)
+
+When several developers work on one project, each developer's agent starts with no idea what the others decided. Shared team context is a few small Markdown files in Git, in a folder you choose, that record why meaningful work was done. Before a task the agent reads the entries that matter. After a finished task it proposes one compact entry, and writes it only after you approve the exact text.
+
+It is off until you turn it on, and nothing changes while it is off. It never commits, pushes or creates branches. It reuses an existing `AI-context` style folder instead of making another, and never overwrites one. Ask your agent: "Set up shared team context for this project." Details: [docs/TEAM-CONTEXT.md](docs/TEAM-CONTEXT.md).
+
 ## Use it with the official skills
 
 These skills answer project questions. Salesforce's official skills teach how a platform feature works. Install both and the agent uses each where it fits:
@@ -197,7 +204,7 @@ Add `--json` for structured output, `--site A,B` to limit sites, `--path a:b:c` 
 
 ## Safe by design
 
-- The script reads source files only. It never writes.
+- The script reads source files only. It never writes. With team context on, it also reads the context folder and a small local settings file, and runs read-only `git log` and `git status` to check who did the work before a name goes into an entry.
 - It never reads `dw.json`, `.env` files, keys or certificates.
 - It never contacts an instance or the network.
 - `sfcc-instance-safety` tells the agent which `b2c` commands and MCP tools are read-only and which change an instance, and recommends Salesforce's Safety Mode (`READ_ONLY`, `confirm` rules) so the tools enforce it.
@@ -216,6 +223,7 @@ Static analysis sees local code. It does not see computed route or template name
 |---|---|
 | **[SETUP.md](SETUP.md)** | **Complete setup guide for macOS and Windows, step by step** |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | How it is built and why |
+| [docs/TEAM-CONTEXT.md](docs/TEAM-CONTEXT.md) | Optional shared team context: setup, format, approval workflow, design decisions |
 | [docs/CI.md](docs/CI.md) | Run validation, the security scan and change impact in GitHub Actions |
 | [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) | Common problems and fixes |
 | [docs/UPGRADING.md](docs/UPGRADING.md) | Versions and updates |

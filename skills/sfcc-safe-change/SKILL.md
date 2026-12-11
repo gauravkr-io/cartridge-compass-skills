@@ -4,7 +4,7 @@ description: Plan and make a code change in a Salesforce B2C Commerce (SFCC) pro
 license: Proprietary. LICENSE.txt has complete terms
 metadata:
   author: cartridge-compass
-  version: "1.2.0"
+  version: "2.0.0"
 ---
 
 # Make a safe change in an SFCC project
@@ -24,6 +24,7 @@ Answer these in order. Skip none. Write "unknown" where you cannot answer and sa
 7. Which platform APIs do I need, and are they verified and current? (sfcc-verify-api)
 8. What is the smallest change that does the job?
 9. How will I validate it?
+10. When shared team context is turned on, what do earlier entries say about this area? (sfcc-team-context. When it is off, skip this and say nothing about it.)
 
 ## Priority when sources disagree
 
@@ -72,3 +73,5 @@ For a headless storefront, use the sfcc-cross-repo skill. Cartridge rules do not
 ## Report
 
 Say what changed and in which cartridge, which sites it reaches, which existing code you reused, what you verified and what you could not.
+
+When shared team context is turned on and the work is finished and reviewed, the sfcc-team-context skill decides whether to propose an entry. It never writes without approval.

@@ -1,7 +1,7 @@
 {
   "name": "compass-skills",
-  "version": "1.2.0",
-  "description": "Agent skills for Salesforce B2C Commerce (SFCC): orient in a workspace, find what runs per site, measure change impact, change code safely, handle legacy and multi-repository projects, verify platform APIs, review changes and protect instances.",
+  "version": "2.0.0",
+  "description": "Agent skills for Salesforce B2C Commerce (SFCC): orient in a workspace, find what runs per site, measure change impact, change code safely, handle legacy and multi-repository projects, verify platform APIs, review changes, protect instances and, optionally, share team context.",
   "author": {
     "name": "Cartridge Compass"
   },

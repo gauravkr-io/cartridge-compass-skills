@@ -62,6 +62,12 @@ test/                        script and installer tests
 
 **Why.** Claude Code, Cursor, GitHub Copilot and Codex all read the same format. Per-agent variants would drift apart.
 
+### D8. Optional shared team context, written by the agent and read by the script
+
+**Decision.** `sfcc-team-context` adds a read-only `context` command to the script. It reports facts, searches entries and validates a proposed entry. The agent writes the context files with its own edit tools, only after the developer approves the text.
+
+**Why.** The script's promise that it never writes is tested and worth keeping, and every write to a shared file should sit behind a person's approval. The feature is off until a developer turns it on, so it adds no behavior and no output for everyone else. The format is one log and one project file, merged with Git's built-in `union` driver, so there is no database, service or per-task file. See `docs/TEAM-CONTEXT.md`.
+
 ## Resolution rules implemented
 
 | Artifact | Rule |
@@ -79,5 +85,6 @@ Sources are listed in `skills/sfcc-what-runs/references/resolution-rules.md`.
 |---|---|
 | A script command | `main()` in `src/compass.mjs`, the help text, a test, the command table in README |
 | An architecture signal | `architectureOf()` in `src/compass.mjs` and `skills/sfcc-orient/references/architecture-signals.md` |
+| A `context` subcommand | `contextCommand()` in `src/compass.mjs`, a test in `test/context.test.mjs`, the table in `docs/TEAM-CONTEXT.md` |
 | An agent | `TARGETS` in `install.mjs` |
 | A skill | See CONTRIBUTING.md |

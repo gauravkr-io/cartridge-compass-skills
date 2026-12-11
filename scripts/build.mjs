@@ -9,7 +9,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-export const SCRIPT_SKILLS = ['sfcc-orient', 'sfcc-what-runs', 'sfcc-blast-radius', 'sfcc-cross-repo'];
+export const SCRIPT_SKILLS = ['sfcc-orient', 'sfcc-what-runs', 'sfcc-blast-radius', 'sfcc-cross-repo', 'sfcc-team-context'];
 
 export function build() {
   const skills = fs.readdirSync(path.join(ROOT, 'skills')).filter((n) => fs.existsSync(path.join(ROOT, 'skills', n, 'SKILL.md')));

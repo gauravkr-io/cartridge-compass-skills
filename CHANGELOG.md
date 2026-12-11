@@ -1,5 +1,19 @@
 # Changelog
 
+## 2.0.0 (2026-12-11)
+
+The headline is a new optional skill. Nothing is removed or renamed, and nothing changes until a developer turns the new feature on, so upgrading from 1.2.0 needs no changes to a project. Run the installer again to get the new skill.
+
+- New skill `sfcc-team-context`: optional shared team context. A small engineering memory, kept in Git, that records why meaningful work was done so every developer's agent understands earlier decisions. Before a task the agent reads the matching entries. After a finished task it proposes one compact entry and writes it only after the developer approves the exact text. It never commits, pushes or creates branches, never overwrites an existing context folder, and stays silent while it is off.
+- New read-only `compass.mjs context` command with `status`, `discover`, `list`, `find` and `check`. `check` validates a proposed entry for missing fields, a placeholder or AI developer name, secrets, personal data, code blocks, length and duplicates. The script still never writes.
+- The context is one log and one project file, merged with Git's `union` driver so two developers appending at the same time keep both entries. `check` reports duplicates and conflict markers after a merge.
+- The developer name is double-checked against commit history before it is used. New `context authors` shows who committed work for a ticket or files, matches a display name such as "Gaurav" to a handle such as "gauravk-io", and offers the local Git identity without using it. `context check --entry` warns when no commit for the ticket matches the name. The agent must show the evidence and get the developer's confirmation. Only read-only Git commands run, and email addresses are never printed.
+- Per-developer settings (enabled, folder, display name) live in `compass.context.local.json`, which stays out of Git.
+- A format version in `.context-config.json`. A newer version is read only and an older one is migrated only with approval.
+- New `docs/TEAM-CONTEXT.md`, a README section, a SETUP section and troubleshooting entries. The optional `AGENTS.md` block has one line about it. `sfcc-orient` and `sfcc-safe-change` read team context only when it is on.
+- Skill count is now ten. The architecture image is updated.
+- 28 new tests cover the scenarios in `docs/TEAM-CONTEXT.md`, including a real Git merge between two developers.
+
 ## 1.2.0 (2026-12-11)
 
 Nothing is removed or renamed. Every command, option and output from 1.1.0 behaves the same. Run the installer again to get the new skill text and script.

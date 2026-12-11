@@ -145,6 +145,14 @@ On Windows: `node "$HOME\cartridge-compass-skills\install.cjs" --agent claude --
 
 The block sits between markers. Your own content in `AGENTS.md` is not changed, and running the command again does not duplicate it. Claude Code reads `CLAUDE.md`, so copy the block there if you do not use `AGENTS.md`.
 
+### Shared team context (Optional)
+
+If several developers work on this project, you can turn on shared team context. It is off by default, and skipping it changes nothing.
+
+After the skills are installed, ask your agent: "Set up shared team context for this project." It asks before every step. It finds a folder you already have, such as `AI-context`, or offers to create one where you choose. It shows you every file before creating it. Then it writes your own settings file, `compass.context.local.json`, in the project root. Keep that file out of Git because it holds your name. The agent never commits or pushes. You review the diff and commit the shared folder with your code.
+
+Each developer on the team turns it on once. If you use the `AGENTS.md` block above, it also reminds the agent to use team context only when it is turned on. See [docs/TEAM-CONTEXT.md](docs/TEAM-CONTEXT.md).
+
 ## 8. Salesforce B2C CLI (Optional)
 
 **Node.js versions at a glance**

@@ -4,7 +4,7 @@ description: Map a Salesforce B2C Commerce (SFCC) workspace before working in it
 license: Proprietary. LICENSE.txt has complete terms
 metadata:
   author: cartridge-compass
-  version: "1.2.0"
+  version: "2.0.0"
 ---
 
 # Orient in an SFCC workspace
@@ -85,6 +85,7 @@ The script looks for `docs/ai/site-map.json` or `compass.sites.json` under a roo
 
 - Never assume an SFCC project is SFRA. Decide from evidence.
 - Never assume the repository you are in is the whole system.
+- If shared team context is turned on, use the sfcc-team-context skill to read what earlier work says about the area. If it is off, say nothing about it.
 - A missing value is unknown. Continue with what is known and name the conclusions that depend on the gap.
 - Architecture signatures are in [references/architecture-signals.md](references/architecture-signals.md). Read it only when detection is unclear.
 - A `commerce-app` result means the repository holds a Commerce App Package. Its cartridges are on no site path until the app is installed, so "on no configured path" is expected for them.

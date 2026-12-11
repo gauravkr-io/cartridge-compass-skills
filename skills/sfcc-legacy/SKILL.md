@@ -4,7 +4,7 @@ description: Work safely in legacy Salesforce B2C Commerce (SFCC) code: SiteGene
 license: Proprietary. LICENSE.txt has complete terms
 metadata:
   author: cartridge-compass
-  version: "1.2.0"
+  version: "2.0.0"
 ---
 
 # Legacy and hybrid SFCC code

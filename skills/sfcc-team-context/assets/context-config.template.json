@@ -1,0 +1,7 @@
+{
+  "format": "cartridge-compass-context",
+  "version": 1,
+  "projectFile": "PROJECT-CONTEXT.md",
+  "logFile": "ENGINEERING-LOG.md",
+  "limits": { "projectLines": 150, "logEntries": 60, "entryLines": 14 }
+}

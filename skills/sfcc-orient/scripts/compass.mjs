@@ -5,13 +5,16 @@
  * Answers questions that depend on the cartridge path of each site, for every
  * site at once and across several repositories. It never writes files, never
  * reads dw.json or other credential files, and never contacts an instance.
+ * The only commands that run another program are "context authors" and
+ * "context check --entry", which run read-only git commands.
  *
  * Node.js 18 or newer. No dependencies. Run with --help for usage.
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import { execFileSync } from 'node:child_process';
 
-const VERSION = '1.2.0';
+const VERSION = '2.0.0';
 const SKIP_DIRS = new Set(['node_modules', '.git', 'dist', 'build', 'coverage', '.next', '.cache', '.idea', '.vscode', '.turbo', 'out', '.react-router', '.claude', '.cursor', '.agents', '.github', '.sfcc-kit']);
 const NEVER_READ = /(^|\/)(dw\.json|\.env(\..*)?|.*\.(pem|key|p12|pfx|jks))$/;
 const MAX_FILES = 60000;
@@ -31,6 +34,7 @@ Commands
   hooks [--point name]         Hook registrations in cartridge path order, per site
   impact <file>                Which sites a change to this file reaches, and what depends on it
   metadata --find <id>         Where an attribute, object type or preference ID is defined in metadata XML
+  context <subcommand>         Optional shared team context: status, discover, list, find, authors, check (read-only)
 
 Options
   --root <dir>      Folder to scan. Repeatable. Default: current directory
@@ -38,6 +42,12 @@ Options
   --path <a:b:c>    Use this single cartridge path instead of site configuration
   --site <ids>      Limit to these site IDs, comma separated
   --export <id>     With "sites": print one site's path as a:b:c, for SFCC_CARTRIDGES
+  --context <dir>   With "context": use this folder instead of compass.context.local.json
+  --entry <file|->  With "context check": validate one proposed entry (- reads standard input)
+  --ticket <id>     With "context authors": commits that mention this ticket
+  --repo <dir>      With "context authors": read this repository only (default: the roots and their repositories)
+  --paths <a,b>     With "context authors": limit to these paths in the repository
+  --since <when>    With "context authors" and "check": how far back to read history (default 18.months.ago)
   --json            Machine-readable output
   --max <n>         Maximum list items in text output (default 25)
 
@@ -666,6 +676,616 @@ function buildOverview(state, sites, index) {
   };
 }
 
+// ---------- team context ----------
+
+const CONTEXT_FORMAT = 'cartridge-compass-context';
+const CONTEXT_VERSION = 1;
+const CONTEXT_SETTINGS = 'compass.context.local.json';
+const CONTEXT_DEFAULTS = { projectFile: 'PROJECT-CONTEXT.md', logFile: 'ENGINEERING-LOG.md', limits: { projectLines: 150, logEntries: 60, entryLines: 14 } };
+const CONTEXT_DIR_NAMES = new Set(['ai-context', 'ai_context', 'aicontext', 'ai-docs', 'team-context', 'project-context', 'engineering-context', 'eng-context', '.ai']);
+const CONTEXT_GENERIC_NAMES = new Set(['context']);
+const DECISION_DIR_NAMES = new Set(['adr', 'adrs', 'decisions', 'architecture-decisions']);
+const CONTEXT_TOPICS = {
+  'sprint notes': /sprint/i,
+  'tickets': /\b(jira|ticket|[A-Z]{2,8}-\d{2,})\b/,
+  'decision records': /\b(adr|decision)/i,
+  'architecture': /architecture/i,
+  'features': /feature/i,
+  'upgrades': /upgrade|migration/i,
+  'releases': /release/i,
+};
+const SECRET_PATTERNS = [
+  [/-----BEGIN [A-Z ]*PRIVATE KEY-----/, 'a private key'],
+  [/\bAKIA[0-9A-Z]{16}\b/, 'an AWS access key'],
+  [/\beyJ[\w-]{10,}\.[\w-]{10,}\.[\w-]{5,}/, 'a JSON web token'],
+  [/\bBearer\s+[\w.~+/-]{20,}=*/, 'a bearer token'],
+  [/[a-z][a-z0-9+.-]*:\/\/[^\s/:@]+:[^\s/@]+@/i, 'a URL with credentials'],
+  [/\b(?:password|passwd|pwd|secret|client[_-]?secret|api[_-]?key|access[_-]?token|auth[_-]?token|token)\b\s*[:=]\s*["']?(?=[^\s"',;]*\d)[^\s"',;]{8,}/i, 'a credential assignment'],
+  [/\b[A-Fa-f0-9]{64,}\b/, 'a long hex string such as a key or hash secret'],
+];
+const PERSONAL_PATTERNS = [
+  [/[\w.+-]+@[\w-]+\.[\w.-]+/, 'an email address'],
+  [/\b\d{13,19}\b/, 'a long number, such as a card or account number'],
+];
+const FIELD_KEYS = ['developer', 'status', 'scope', 'why', 'what', 'impact', 'keep', 'related', 'supersedes', 'follow-up'];
+const STOPWORDS = new Set(['the', 'and', 'for', 'with', 'that', 'this', 'from', 'are', 'was', 'not', 'but', 'when', 'into', 'its', 'all', 'any']);
+
+function gitRootOf(dir) {
+  let cur = path.resolve(dir);
+  for (let i = 0; i < 40; i++) {
+    if (fs.existsSync(path.join(cur, '.git'))) return cur;
+    const up = path.dirname(cur);
+    if (up === cur) break;
+    cur = up;
+  }
+  return null;
+}
+
+function isDirectory(p) {
+  try {
+    return fs.statSync(p).isDirectory();
+  } catch {
+    return false;
+  }
+}
+
+function loadContextSettings(roots) {
+  for (const root of roots) {
+    const file = path.join(root, CONTEXT_SETTINGS);
+    if (!fs.existsSync(file)) continue;
+    const data = readJson(file);
+    if (!data || typeof data !== 'object' || Array.isArray(data)) {
+      return { file, valid: false, enabled: false, path: null, developer: null, notes: [`${CONTEXT_SETTINGS} is not valid JSON. Team context stays off until it is fixed.`] };
+    }
+    const text = (v) => (typeof v === 'string' && v.trim() ? v.trim() : null);
+    return { file, valid: true, enabled: data.enabled === true, path: text(data.path), developer: text(data.developer), notes: [] };
+  }
+  return null;
+}
+
+function loadContextConfig(dir) {
+  const result = { present: false, valid: false, version: null, support: 'none', problems: [], projectFile: CONTEXT_DEFAULTS.projectFile, logFile: CONTEXT_DEFAULTS.logFile, limits: { ...CONTEXT_DEFAULTS.limits } };
+  const file = path.join(dir, '.context-config.json');
+  if (!fs.existsSync(file)) return result;
+  result.present = true;
+  const data = readJson(file);
+  if (!data || typeof data !== 'object' || Array.isArray(data)) {
+    result.problems.push('.context-config.json is not valid JSON.');
+    return result;
+  }
+  if (data.format !== CONTEXT_FORMAT) {
+    result.problems.push(`.context-config.json is not a ${CONTEXT_FORMAT} file.`);
+    return result;
+  }
+  result.valid = true;
+  result.version = data.version;
+  if (!Number.isInteger(data.version)) result.support = 'unknown';
+  else if (data.version > CONTEXT_VERSION) result.support = 'newer';
+  else if (data.version < CONTEXT_VERSION) result.support = 'older';
+  else result.support = 'ok';
+  const fileName = (value, fallback) => (typeof value === 'string' && /^[A-Za-z0-9][\w.-]*$/.test(value) ? value : fallback);
+  result.projectFile = fileName(data.projectFile, result.projectFile);
+  result.logFile = fileName(data.logFile, result.logFile);
+  for (const key of Object.keys(result.limits)) {
+    const n = data.limits && data.limits[key];
+    if (Number.isInteger(n) && n > 0) result.limits[key] = n;
+  }
+  return result;
+}
+
+function listFilesLimited(dir, cap) {
+  const out = [];
+  const walk = (d) => {
+    if (out.length >= cap) return;
+    let entries;
+    try {
+      entries = fs.readdirSync(d, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const e of entries) {
+      if (out.length >= cap) return;
+      const full = path.join(d, e.name);
+      if (e.isDirectory()) {
+        if (!SKIP_DIRS.has(e.name)) walk(full);
+      } else if (e.isFile()) out.push(full);
+    }
+  };
+  walk(dir);
+  return out;
+}
+
+function findContextCandidates(roots) {
+  const found = [];
+  let visited = 0;
+  const walk = (dir, depth) => {
+    if (depth > 6 || visited++ > 20000) return;
+    let entries;
+    try {
+      entries = fs.readdirSync(dir, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const e of entries) {
+      if (!e.isDirectory() || SKIP_DIRS.has(e.name)) continue;
+      const full = path.join(dir, e.name);
+      const lower = e.name.toLowerCase();
+      const named = CONTEXT_DIR_NAMES.has(lower) || DECISION_DIR_NAMES.has(lower);
+      const generic = CONTEXT_GENERIC_NAMES.has(lower) && listFilesLimited(full, 200).some((f) => f.endsWith('.md'));
+      if (named || generic || loadContextConfig(full).valid) found.push(full);
+      else walk(full, depth + 1);
+    }
+  };
+  roots.forEach((r) => walk(r, 0));
+  const result = uniq(found);
+  result.truncated = visited > 20000;
+  return result;
+}
+
+function describeCandidate(dir, roots) {
+  const root = roots.find((r) => dir.startsWith(r + path.sep)) || roots[0];
+  const files = listFilesLimited(dir, 400);
+  const markdown = files.filter((f) => f.endsWith('.md'));
+  const topics = {};
+  for (const f of markdown.slice(0, 40)) {
+    const text = readText(f);
+    for (const [topic, rx] of Object.entries(CONTEXT_TOPICS)) if (rx.test(text)) topics[topic] = (topics[topic] || 0) + 1;
+  }
+  const titles = markdown.slice(0, 5).map((f) => {
+    const m = readText(f).match(/^#\s+(.+)$/m);
+    return `${toPosix(path.relative(dir, f))}: ${m ? m[1].trim().slice(0, 70) : '(no title)'}`;
+  });
+  const config = loadContextConfig(dir);
+  const lower = path.basename(dir).toLowerCase();
+  const gitRoot = gitRootOf(dir);
+  return {
+    path: toPosix(path.relative(root, dir)) || '.',
+    absolute: toPosix(dir),
+    kind: config.valid ? 'compass' : DECISION_DIR_NAMES.has(lower) ? 'decisions' : 'named',
+    repository: gitRoot ? path.basename(gitRoot) : null,
+    files: files.length,
+    markdownFiles: markdown.length,
+    sample: files.slice(0, 8).map((f) => toPosix(path.relative(dir, f))),
+    titles,
+    topics: Object.keys(topics),
+    collisions: ['README.md', CONTEXT_DEFAULTS.projectFile, CONTEXT_DEFAULTS.logFile, '.context-config.json'].filter((n) => fs.existsSync(path.join(dir, n))),
+    format: config.valid ? { version: config.version, support: config.support } : null,
+  };
+}
+
+function resolveContext(opts, roots) {
+  const settings = loadContextSettings(roots);
+  if (opts.context) {
+    const dir = path.resolve(opts.context);
+    if (!isDirectory(dir)) fail(`--context is not a folder: ${dir}`);
+    return { dir, source: '--context', settings };
+  }
+  if (!settings) return { dir: null, settings: null, reason: 'not enabled' };
+  if (!settings.enabled) return { dir: null, settings, reason: settings.valid ? 'not enabled' : 'settings file is invalid' };
+  if (settings.path) return { dir: path.resolve(path.dirname(settings.file), settings.path), source: CONTEXT_SETTINGS, settings };
+  const compass = findContextCandidates(roots).filter((d) => loadContextConfig(d).valid);
+  if (compass.length === 1) return { dir: compass[0], source: 'the only Cartridge Compass context folder found', settings };
+  return { dir: null, settings, reason: compass.length ? 'several context folders found, set "path"' : 'no context folder found, set "path"', candidates: compass.map(toPosix) };
+}
+
+function splitLog(text) {
+  const lines = text.replace(/\r\n/g, '\n').split('\n');
+  const entries = [];
+  const archived = [];
+  const problems = [];
+  let current = null;
+  let inArchive = false;
+  lines.forEach((line, i) => {
+    const n = i + 1;
+    if (/^(<<<<<<< |=======$|>>>>>>> )/.test(line)) problems.push({ level: 'error', line: n, message: 'Merge conflict marker. Resolve the conflict with the developer. Keep both contributions where their meaning allows.' });
+    if (/^## /.test(line)) {
+      inArchive = /archiv/i.test(line);
+      current = null;
+      return;
+    }
+    if (/^### /.test(line)) {
+      const m = line.match(/^### (\d{4}-\d{2}-\d{2}) \| ([^|]+?) \| (.+?)\s*$/);
+      if (!m) {
+        problems.push({ level: 'error', line: n, message: `Entry heading must be "### YYYY-MM-DD | TICKET or no-ticket | Title". Found: ${line.slice(0, 80)}` });
+        current = null;
+        return;
+      }
+      current = { heading: line.slice(4).trim(), date: m[1], ticket: m[2].trim(), title: m[3].trim(), line: n, fields: {}, rows: [line] };
+      entries.push(current);
+      return;
+    }
+    if (inArchive) {
+      const b = line.match(/^\s*[-*]\s+(.+)$/);
+      if (b) archived.push({ text: b[1].trim(), line: n });
+      return;
+    }
+    if (!current) return;
+    current.rows.push(line);
+    const f = line.match(/^- ([A-Za-z-]+):\s*(.*)$/);
+    if (f && FIELD_KEYS.includes(f[1].toLowerCase())) {
+      current.lastKey = f[1].toLowerCase();
+      current.fields[current.lastKey] = f[2].trim();
+    } else if (/^\s{2,}\S/.test(line) && current.lastKey) {
+      current.fields[current.lastKey] += ` ${line.trim()}`;
+    }
+  });
+  for (const e of entries) {
+    while (e.rows.length && !e.rows[e.rows.length - 1].trim()) e.rows.pop();
+    e.text = e.rows.join('\n');
+    e.lineCount = e.rows.filter((r) => r.trim()).length;
+    e.key = `${e.date}|${e.ticket}|${e.title}`.toLowerCase();
+  }
+  for (const e of entries) {
+    const ref = (e.fields.supersedes || '').toLowerCase();
+    if (!ref) continue;
+    for (const other of entries) {
+      if (other !== e && ((other.ticket && ref.includes(other.ticket.toLowerCase()) && !/^no-ticket$/i.test(other.ticket)) || ref.includes(other.title.toLowerCase()))) other.supersededBy = e.ticket && !/^no-ticket$/i.test(e.ticket) ? e.ticket : e.title;
+    }
+  }
+  return { entries, archived, problems };
+}
+
+const hasTicket = (e) => e.ticket && !/^(no-ticket|-|none|n\/a)$/i.test(e.ticket);
+
+function wordSet(text) {
+  return new Set(text.toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length >= 3 && !STOPWORDS.has(w)));
+}
+
+function similarity(a, b) {
+  const [x, y] = [wordSet(a), wordSet(b)];
+  if (!x.size || !y.size) return 0;
+  let both = 0;
+  for (const w of x) if (y.has(w)) both++;
+  return both / (x.size + y.size - both);
+}
+
+function scanText(text, rel) {
+  const issues = [];
+  text.split('\n').forEach((line, i) => {
+    for (const [rx, label] of SECRET_PATTERNS) if (rx.test(line)) issues.push({ level: 'error', file: rel, line: i + 1, message: `Looks like ${label}. Remove it. Shared context is committed to Git.` });
+    for (const [rx, label] of PERSONAL_PATTERNS) if (rx.test(line)) issues.push({ level: 'warn', file: rel, line: i + 1, message: `Contains ${label}. Personal data does not belong in shared context unless the developer confirms.` });
+  });
+  return issues;
+}
+
+function checkEntry(entry, { mode, limits, today }) {
+  const issues = [];
+  const add = (level, message) => issues.push({ level, message });
+  const f = entry.fields;
+  for (const key of ['developer', 'status', 'why', 'what']) if (!f[key]) add('error', `Missing "- ${key[0].toUpperCase()}${key.slice(1)}:" line.`);
+  if (!f.impact && !f.scope) add('warn', 'Add "Impact" or "Scope" so other developers can find this by component or repository.');
+  const dev = f.developer || '';
+  if (/^(\[.*\]|<.*>|unknown|n\/a|tbd|none|-)$/i.test(dev)) add('error', 'Developer is a placeholder. Ask the developer for their name. Never invent one.');
+  else if (/\b(claude|chatgpt|gpt|copilot|codex|gemini|cursor|assistant)\b/i.test(dev)) add('error', 'Developer must be the person who did the work, not an AI tool.');
+  if (Number.isNaN(Date.parse(entry.date))) add('error', `Invalid date ${entry.date}.`);
+  else if (Date.parse(entry.date) > Date.parse(today) + 86400000) add('warn', `Date ${entry.date} is in the future.`);
+  if (mode === 'new' && !/^completed$/i.test(f.status || '')) add('error', 'Only completed work is recorded. Status must be "Completed".');
+  if (mode === 'file' && f.status && !/^(completed|reverted|superseded( by .+)?)$/i.test(f.status)) add('warn', `Unusual status "${f.status}". Use Completed, Superseded by <ref> or Reverted.`);
+  if (entry.lineCount > limits.entryLines * 2) add('error', `Entry has ${entry.lineCount} lines. Keep it near ${limits.entryLines}.`);
+  else if (entry.lineCount > limits.entryLines) add('warn', `Entry has ${entry.lineCount} lines. Keep it near ${limits.entryLines}.`);
+  if (/^\s*```/m.test(entry.text)) add('warn', 'Entry contains a code block. Store the reasoning, not the code.');
+  return issues;
+}
+
+function contextState(dir) {
+  const config = loadContextConfig(dir);
+  const read = (name) => {
+    const file = path.join(dir, name);
+    return fs.existsSync(file) ? { file, name, text: readText(file) } : null;
+  };
+  const project = read(config.projectFile);
+  const log = read(config.logFile);
+  const parsed = log ? splitLog(log.text) : { entries: [], archived: [], problems: [] };
+  return { dir, config, project, log, parsed, gitRoot: gitRootOf(dir) };
+}
+
+function contextWarnings(st, settings) {
+  const out = [];
+  const add = (level, message) => out.push({ level, message });
+  const { config } = st;
+  if (!config.present) add('warn', 'No .context-config.json. This is not a Cartridge Compass context folder yet.');
+  for (const p of config.problems) add('error', p);
+  if (config.support === 'newer') add('error', `The folder uses format version ${config.version}, newer than this tool supports (${CONTEXT_VERSION}). Read it, but do not write to it. Update Cartridge Compass first.`);
+  if (config.support === 'older') add('warn', `The folder uses format version ${config.version}. This tool writes version ${CONTEXT_VERSION}. Migrating needs the developer's approval and must not rewrite history.`);
+  if (config.support === 'unknown') add('warn', 'The format version in .context-config.json is missing or not a whole number.');
+  if (!st.project) add('warn', `${config.projectFile} not found.`);
+  if (!st.log) add('warn', `${config.logFile} not found.`);
+  for (const f of [st.project, st.log].filter(Boolean)) {
+    if (/^(<<<<<<< |>>>>>>> )/m.test(f.text)) add('error', `${f.name} has merge conflict markers. Resolve with the developer. Do not choose a side silently.`);
+  }
+  if (st.project && st.project.text.split('\n').length > config.limits.projectLines) add('warn', `${config.projectFile} is over ${config.limits.projectLines} lines. Propose trimming it, with the developer's approval.`);
+  if (st.parsed.entries.length > config.limits.logEntries) add('warn', `${config.logFile} has more than ${config.limits.logEntries} entries. Propose consolidating the oldest into an archive summary, with the developer's approval.`);
+  if (!st.gitRoot) add('warn', 'The folder is not inside a Git repository, so it will not be shared through Git. Do not run git init. Choose a folder inside a repository, or ask the developer.');
+  else {
+    const attrs = [path.join(st.dir, '.gitattributes'), path.join(st.gitRoot, '.gitattributes')].map((f) => readText(f)).join('\n');
+    if (!new RegExp(`${config.logFile.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s+merge=union`).test(attrs)) add('warn', `${config.logFile} is not set to merge=union in .gitattributes. Two developers appending at the same time would hit a merge conflict.`);
+  }
+  if (settings && settings.valid) {
+    const dirOfSettings = path.dirname(settings.file);
+    const root = gitRootOf(dirOfSettings);
+    if (root && !readText(path.join(root, '.gitignore')).includes(CONTEXT_SETTINGS)) add('warn', `${CONTEXT_SETTINGS} holds the developer's name and may be committed. Suggest adding it to ${toPosix(path.relative(dirOfSettings, path.join(root, '.gitignore'))) || '.gitignore'}. Ask before editing .gitignore.`);
+    if (!settings.developer) add('warn', 'No developer name configured. Ask the developer before writing an entry. Never invent a name.');
+  }
+  return out;
+}
+
+function printIssues(issues) {
+  return issues.map((i) => `${i.level === 'error' ? 'ERROR' : i.level === 'info' ? 'NOTE ' : 'WARN '} ${i.file ? `${i.file}${i.line ? `:${i.line}` : ''}  ` : i.line ? `line ${i.line}  ` : ''}${i.message}`);
+}
+
+function ageNote(date, today) {
+  const days = Math.floor((Date.parse(today) - Date.parse(date)) / 86400000);
+  return days > 365 ? ` (${Math.floor(days / 30)} months old, verify against the code)` : '';
+}
+
+function contextCommand(opts) {
+  const roots = opts.roots.map((r) => path.resolve(r));
+  for (const root of roots) if (!isDirectory(root)) fail(`root is not a folder: ${root}`);
+  const sub = opts.positional.shift();
+  const today = new Date().toISOString().slice(0, 10);
+  const emit = (data, lines) => console.log(opts.json ? JSON.stringify(data, null, 2) : lines.join('\n'));
+  const notEnabled = (ctx) => {
+    const msg = `Team context is not enabled${ctx.reason === 'not enabled' ? '' : ` (${ctx.reason})`}. Nothing to read.`;
+    emit({ enabled: false, reason: ctx.reason, candidates: ctx.candidates || [] }, [msg, ...(ctx.candidates || []).map((c) => `- ${c}`), ...(ctx.settings ? ctx.settings.notes : [])]);
+  };
+
+  if (sub === 'discover') {
+    const candidates = findContextCandidates(roots);
+    const found = candidates.map((d) => describeCandidate(d, roots));
+    const lines = ['# Context folders found', ''];
+    if (!found.length) lines.push('None found. Nothing is created until the developer chooses a location.');
+    for (const c of found.slice(0, opts.max)) {
+      lines.push(`## ${c.path}  [${c.kind === 'compass' ? 'Cartridge Compass format' : c.kind === 'decisions' ? 'decision records' : 'other format'}]`);
+      lines.push(`Repository: ${c.repository || 'none (not inside Git)'}. Files: ${c.files}, markdown: ${c.markdownFiles}.`);
+      if (c.titles.length) lines.push(...c.titles.map((t) => `- ${t}`));
+      lines.push(`Topics seen: ${c.topics.join(', ') || 'none recognized'}`);
+      if (c.collisions.length) lines.push(`Already present here: ${c.collisions.join(', ')}. Never overwrite these.`);
+      lines.push(c.kind === 'compass' ? 'Can be used as is once the developer agrees.' : 'Read it as background. Ask the developer before writing anything in or next to it.', '');
+    }
+    if (found.length > opts.max) lines.push(`${found.length - opts.max} more not shown. Use --max.`, '');
+    if (candidates.truncated) lines.push('The search stopped early in a very large workspace. Pass a narrower --root to be sure nothing was missed.');
+    lines.push('Judging whether a folder is relevant is for the developer. This list reports facts only.');
+    return emit({ candidates: found }, lines);
+  }
+
+  const ctx = resolveContext(opts, roots);
+
+  if (sub === 'authors') {
+    const repos = opts.repo ? uniq(opts.repo.split(',').map((r) => gitRootOf(path.resolve(r.trim()))).filter(Boolean)) : historyRepos(roots, ctx.dir);
+    const paths = opts.paths ? opts.paths.split(',').map((s) => s.trim()).filter(Boolean) : [];
+    const since = opts.since || '18.months.ago';
+    const configured = ctx.settings ? ctx.settings.developer : null;
+    const evidence = historyEvidence(repos, { ticket: opts.ticket, paths, since, max: 500 });
+    const seen = uniq(evidence.flatMap((e) => e.authors.map((a) => a.name)));
+    const verdict = !evidence.some((e) => e.ok) ? 'no history' : !seen.length ? 'no matching commits' : configured ? (seen.some((a) => sameDeveloper(configured, a)) ? 'matches' : 'differs') : 'no configured name';
+    const gitName = localGitName(repos);
+    const lines = ['# Commit history evidence', `Configured developer: ${configured || 'not set'}`, `Local Git identity: ${gitName || 'none'}${gitName ? '  (offer it only. Use it as the name only if the developer says yes)' : ''}`, `Searched: since ${since}${opts.ticket ? `, ticket ${opts.ticket}` : ''}${paths.length ? `, paths ${paths.join(', ')}` : ''}`, ''];
+    if (!repos.length) lines.push('No Git repository found under the given roots. Ask the developer who did the work.', '');
+    for (const e of evidence) {
+      lines.push(`## ${e.repository}${e.branch ? `  (branch ${e.branch})` : ''}`);
+      if (!e.ok) lines.push('Git history could not be read here.', '');
+      else {
+        lines.push(`Uncommitted changes: ${e.uncommitted === null ? 'unknown' : `${e.uncommitted} file(s). They are not in history yet`}`, `Matching commits: ${e.matched} of ${e.searched} searched`);
+        lines.push(...e.authors.slice(0, opts.max).map((a) => `- ${a.name}: ${a.commits} commit(s), latest ${a.latest}`), '');
+      }
+    }
+    lines.push(`Verdict: ${verdict}${verdict === 'matches' ? ` (the configured name matches a commit author)` : verdict === 'differs' ? ' (the configured name matches none of the commit authors)' : ''}`);
+    lines.push('History shows who committed, not necessarily who did the work. Show it to the developer and confirm the name before using it. Never name someone from history alone.');
+    return emit({ configured, gitIdentity: gitName, since, ticket: opts.ticket || null, paths, verdict, repositories: evidence }, lines);
+  }
+
+  if (sub === 'status') {
+    const settings = ctx.settings;
+    if (!ctx.dir) return notEnabled(ctx);
+    if (!isDirectory(ctx.dir)) {
+      return emit({ enabled: true, folder: toPosix(ctx.dir), exists: false }, [`Team context is enabled but the folder does not exist: ${toPosix(ctx.dir)}`, 'Ask the developer. Do not create it without approval.']);
+    }
+    const st = contextState(ctx.dir);
+    const warnings = contextWarnings(st, settings);
+    const data = {
+      enabled: true,
+      source: ctx.source,
+      folder: toPosix(ctx.dir),
+      repository: st.gitRoot ? path.basename(st.gitRoot) : null,
+      developer: settings ? settings.developer : null,
+      format: { version: st.config.version, support: st.config.support },
+      project: st.project ? { file: st.config.projectFile, lines: st.project.text.split('\n').length, limit: st.config.limits.projectLines } : null,
+      log: st.log ? { file: st.config.logFile, entries: st.parsed.entries.length, limit: st.config.limits.logEntries } : null,
+      writable: st.config.support !== 'newer',
+      issues: warnings,
+    };
+    const lines = ['# Team context', `Enabled: yes (${ctx.source})`, `Folder: ${toPosix(path.relative(process.cwd(), ctx.dir)) || '.'}${data.repository ? `  (repository ${data.repository})` : ''}`, `Developer: ${data.developer || 'not set'}`];
+    lines.push(`Format: ${st.config.valid ? `${CONTEXT_FORMAT} v${st.config.version}, ${st.config.support === 'ok' ? 'supported' : st.config.support}` : 'unknown'}`);
+    if (data.project) lines.push(`Project context: ${data.project.file}, ${data.project.lines} lines (limit ${data.project.limit})`);
+    if (data.log) lines.push(`Engineering log: ${data.log.file}, ${data.log.entries} entries (limit ${data.log.limit})`);
+    if (warnings.length) lines.push('', ...printIssues(warnings));
+    return emit(data, lines);
+  }
+
+  if (sub === 'list' || sub === 'find') {
+    if (!ctx.dir) return notEnabled(ctx);
+    if (!isDirectory(ctx.dir)) fail(`context folder not found: ${ctx.dir}`);
+    const st = contextState(ctx.dir);
+    const { entries, archived } = st.parsed;
+    if (sub === 'list') {
+      const rows = entries.map((e) => ({ date: e.date, ticket: e.ticket, title: e.title, developer: e.fields.developer || '', status: e.supersededBy ? `superseded by ${e.supersededBy}` : e.fields.status || '', scope: e.fields.scope || e.fields.impact || '' }));
+      return emit({ entries: rows, archived: archived.length }, [`# Engineering log index (${rows.length} entries${archived.length ? `, ${archived.length} archived lines` : ''})`, ...rows.slice(-opts.max).map((r) => `- ${r.date} | ${r.ticket} | ${r.title} | ${r.developer} | ${r.status}${r.scope ? ` | ${r.scope}` : ''}`), ...(rows.length > opts.max ? [`(showing the latest ${opts.max}. Use --max.)`] : [])]);
+    }
+    const terms = uniq(opts.positional.flatMap((t) => t.toLowerCase().split(/\s+/)).filter((t) => t.length >= 2));
+    if (!terms.length) fail('find needs search terms, for example: context find payment retry CC-1042');
+    const score = (text, heading, scope, ticket) => terms.reduce((s, t) => s + (ticket && ticket.toLowerCase() === t ? 6 : 0) + (heading.includes(t) ? 3 : 0) + (scope.includes(t) ? 2 : 0) + (text.includes(t) ? 1 : 0), 0);
+    const hits = entries
+      .map((e) => ({ e, score: score(e.text.toLowerCase(), e.heading.toLowerCase(), `${e.fields.scope || ''} ${e.fields.impact || ''}`.toLowerCase(), hasTicket(e) ? e.ticket : '') }))
+      .filter((h) => h.score > 0)
+      .sort((a, b) => b.score - a.score || b.e.date.localeCompare(a.e.date))
+      .slice(0, opts.max);
+    const archiveHits = archived.filter((a) => terms.some((t) => a.text.toLowerCase().includes(t))).slice(0, opts.max);
+    const lines = [`# Team context matching: ${terms.join(', ')}`, ''];
+    if (!hits.length && !archiveHits.length) lines.push('No matching entries. That is not proof that nothing relevant exists. Check the project context file too.');
+    for (const h of hits) {
+      const flags = `${h.e.supersededBy ? `[superseded by ${h.e.supersededBy}] ` : ''}${/^reverted/i.test(h.e.fields.status || '') ? '[reverted] ' : ''}${ageNote(h.e.date, today).trim()}`.trim();
+      if (flags) lines.push(flags);
+      lines.push(...h.e.rows.filter((r) => r.trim()).slice(0, 24), '');
+    }
+    for (const a of archiveHits) lines.push(`[archived summary] ${a.text}`, '');
+    lines.push('Entries are past decisions, not current facts. Verify against the code before relying on them.');
+    return emit({ terms, entries: hits.map((h) => ({ score: h.score, heading: h.e.heading, status: h.e.fields.status || null, supersededBy: h.e.supersededBy || null, text: h.e.text })), archived: archiveHits.map((a) => a.text) }, lines);
+  }
+
+  if (sub === 'check') {
+    const issues = [];
+    let st = null;
+    if (ctx.dir) {
+      if (!isDirectory(ctx.dir)) fail(`context folder not found: ${ctx.dir}`);
+      st = contextState(ctx.dir);
+    }
+    const limits = st ? st.config.limits : CONTEXT_DEFAULTS.limits;
+    if (opts.entry) {
+      if (opts.entry === '-' && process.stdin.isTTY) fail('--entry - reads the proposed entry from standard input. Pipe it in, or pass a file.');
+      let text;
+      try {
+        text = fs.readFileSync(opts.entry === '-' ? 0 : path.resolve(opts.entry), 'utf8');
+      } catch {
+        fail(`could not read the entry: ${opts.entry}`);
+      }
+      const parsed = splitLog(text.replace(/\r\n/g, '\n'));
+      issues.push(...parsed.problems);
+      if (parsed.entries.length !== 1) issues.push({ level: 'error', message: `Propose exactly one entry at a time. Found ${parsed.entries.length}.` });
+      const entry = parsed.entries[0];
+      if (entry) {
+        issues.push(...checkEntry(entry, { mode: 'new', limits, today }));
+        issues.push(...scanText(entry.text, null));
+        issues.push(...developerHistoryIssues(entry, historyRepos(roots, ctx.dir), opts.since || '18.months.ago'));
+        if (st) {
+          for (const old of st.parsed.entries) {
+            if (old.key === entry.key) issues.push({ level: 'error', message: `The same entry already exists (line ${old.line}).` });
+            else if (hasTicket(entry) && old.ticket.toLowerCase() === entry.ticket.toLowerCase()) issues.push({ level: 'warn', message: `${entry.ticket} is already recorded (line ${old.line}: ${old.title}). Propose an update, or a new entry that says "Related:" or "Supersedes:", instead of a duplicate. Tell the developer.` });
+            else if (similarity(`${entry.title} ${entry.fields.why || ''}`, `${old.title} ${old.fields.why || ''}`) >= 0.6) issues.push({ level: 'warn', message: `Possible duplicate of the entry at line ${old.line}: ${old.title}. Compare before proposing.` });
+          }
+        }
+      }
+    } else {
+      if (!st) return notEnabled(ctx);
+      issues.push(...contextWarnings(st, ctx.settings));
+      issues.push(...st.parsed.problems.map((p) => ({ ...p, file: st.config.logFile })));
+      const seen = new Map();
+      for (const e of st.parsed.entries) {
+        issues.push(...checkEntry(e, { mode: 'file', limits, today }).map((i) => ({ ...i, level: i.level === 'error' && /Developer|Missing/.test(i.message) ? 'warn' : i.level, file: st.config.logFile, line: e.line })));
+        if (seen.has(e.key)) issues.push({ level: 'error', file: st.config.logFile, line: e.line, message: `Duplicate entry, also at line ${seen.get(e.key)}. Often a merge result. Ask the developer which to keep.` });
+        else seen.set(e.key, e.line);
+      }
+      for (const f of [st.project, st.log].filter(Boolean)) issues.push(...scanText(f.text, f.name));
+    }
+    const errors = issues.filter((i) => i.level === 'error').length;
+    const warnings = issues.filter((i) => i.level === 'warn').length;
+    emit({ ok: errors === 0, errors, warnings, issues }, [...printIssues(issues), `context check: ${errors} error(s), ${warnings} warning(s)`]);
+    if (errors) process.exitCode = 1;
+    return;
+  }
+
+  fail(`context needs a subcommand: status, discover, list, find, authors or check. Got "${sub || ''}".`);
+}
+
+// ---------- commit history evidence ----------
+
+function runGit(repo, args) {
+  try {
+    return execFileSync('git', ['-C', repo, '--no-pager', ...args], {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+      timeout: 10000,
+      maxBuffer: 8 * 1024 * 1024,
+      env: { ...process.env, GIT_OPTIONAL_LOCKS: '0', GIT_TERMINAL_PROMPT: '0' },
+    });
+  } catch {
+    return null;
+  }
+}
+
+const normalizeName = (s) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
+
+/** A display name such as "Gaurav" should match a Git author such as "gauravk-io". Short names must match exactly. */
+function sameDeveloper(a, b) {
+  const [x, y] = [normalizeName(a), normalizeName(b)];
+  if (!x || !y) return false;
+  if (x === y) return true;
+  return Math.min(x.length, y.length) >= 4 && (x.includes(y) || y.includes(x));
+}
+
+const splitDevelopers = (value) => value.split(/,|&|\+|\band\b/i).map((n) => n.trim()).filter(Boolean);
+
+function historyRepos(roots, extraDir) {
+  const repos = new Set();
+  const add = (dir) => {
+    const root = gitRootOf(dir);
+    if (root) repos.add(root);
+  };
+  for (const root of roots) {
+    add(root);
+    let entries = [];
+    try {
+      entries = fs.readdirSync(root, { withFileTypes: true });
+    } catch {
+      /* unreadable folder, skip */
+    }
+    for (const e of entries) if (e.isDirectory() && !SKIP_DIRS.has(e.name) && fs.existsSync(path.join(root, e.name, '.git'))) repos.add(path.join(root, e.name));
+  }
+  if (extraDir) add(extraDir);
+  return [...repos].slice(0, 12);
+}
+
+/** Who committed, per repository, for a ticket and/or paths. Reads history only. Names only, never email addresses. */
+function historyEvidence(repos, { ticket, paths, since, max }) {
+  const searchTicket = ticket && /^[A-Za-z0-9._#-]{1,40}$/.test(ticket) ? ticket : null;
+  return repos.map((repo) => {
+    const result = { repository: path.basename(repo), path: toPosix(repo), branch: null, uncommitted: null, searched: 0, matched: 0, authors: [], ok: false };
+    const branch = runGit(repo, ['rev-parse', '--abbrev-ref', 'HEAD']);
+    if (branch === null) return result;
+    result.ok = true;
+    result.branch = branch.trim();
+    const status = runGit(repo, ['status', '--porcelain']);
+    result.uncommitted = status === null ? null : status.split('\n').filter(Boolean).length;
+    const base = ['log', `--max-count=${max}`, `--since=${since}`, '--format=%aN%x1f%aI'];
+    result.searched = (runGit(repo, [...base, '--format=%h']) || '').split('\n').filter(Boolean).length;
+    const filter = [...(searchTicket ? ['-i', '-F', `--grep=${searchTicket}`] : [])];
+    const out = runGit(repo, [...base, ...filter, ...(paths.length ? ['--', ...paths] : [])]);
+    const byAuthor = new Map();
+    for (const line of (out || '').split('\n').filter(Boolean)) {
+      const [name, date] = line.split('\x1f');
+      const cur = byAuthor.get(name) || { name, commits: 0, latest: date.slice(0, 10) };
+      cur.commits++;
+      if (date.slice(0, 10) > cur.latest) cur.latest = date.slice(0, 10);
+      byAuthor.set(name, cur);
+    }
+    result.authors = [...byAuthor.values()].sort((a, b) => b.commits - a.commits);
+    result.matched = result.authors.reduce((n, a) => n + a.commits, 0);
+    return result;
+  });
+}
+
+function localGitName(repos) {
+  for (const repo of repos) {
+    const name = runGit(repo, ['config', '--get', 'user.name']);
+    if (name && name.trim()) return name.trim();
+  }
+  return null;
+}
+
+/** Compares the names in an entry with who committed work that mentions its ticket. */
+function developerHistoryIssues(entry, repos, since) {
+  const note = (message) => ({ level: 'info', message });
+  const named = splitDevelopers(entry.fields.developer || '');
+  if (!repos.length) return [note('No Git repository was found, so the developer name could not be checked against commit history. Ask the developer to confirm it.')];
+  if (!hasTicket(entry)) return [note('The entry has no ticket to search commit history with. Run "context authors --paths <changed files>" and confirm the name with the developer.')];
+  const evidence = historyEvidence(repos, { ticket: entry.ticket, paths: [], since, max: 500 }).filter((e) => e.ok);
+  if (!evidence.length) return [note('Git history could not be read, so the developer name was not checked against it. Ask the developer to confirm it.')];
+  const authors = uniq(evidence.flatMap((e) => e.authors.map((a) => a.name)));
+  if (!authors.length) return [note(`No commit mentions ${entry.ticket} yet. This is normal for uncommitted work or when the ticket is not in commit messages. The name rests on the developer's confirmation.`)];
+  const unmatched = named.filter((n) => !authors.some((a) => sameDeveloper(n, a)));
+  if (unmatched.length) return [{ level: 'warn', message: `Commits that mention ${entry.ticket} are by ${authors.slice(0, 5).join(', ')}, and none matches ${unmatched.join(', ')}. Ask the developer who did the work before naming anyone. Commit authors are evidence, not proof, because someone may have committed for a colleague.` }];
+  return [];
+}
+
 // ---------- text output ----------
 
 const BLIND_SPOTS = 'Limits: static reading of local code only. Computed route, template or module names, code loaded with importScript, Business Manager configuration and code outside the scanned folders are not seen. Absence here is not proof of absence.';
@@ -706,6 +1326,7 @@ function main() {
     console.log(HELP);
     return;
   }
+  if (opts.command === 'context') return contextCommand(opts);
   const state = scan(opts.roots);
   const index = cartridgeIndex(state);
   const sites = loadSites(opts, state);
