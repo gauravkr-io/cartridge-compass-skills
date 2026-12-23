@@ -51,6 +51,13 @@ For incidents, start with `b2c-production-triage`. It routes to `b2c-checkout-tr
 
 Investigation does not authorize a fix. Follow the sfcc-instance-safety skill before any command that changes an instance.
 
+## Agentic Commerce Search (plugin `b2c-agentic`)
+
+| Task | Official skill |
+|---|---|
+| Discovery questionnaire and activity data before onboarding | `agentic-search-questionnaire`, `agentic-search-activity-readiness` |
+| Compare search results before and after | `agentic-search-api-test`, `agentic-search-storefront-test` |
+
 ## Headless storefronts (plugin `storefront-next`)
 
 See the Storefront Next reference in the sfcc-cross-repo skill. Start from `sfnext-overview`.

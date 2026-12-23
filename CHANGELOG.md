@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Checked against Salesforce B2C CLI 2.19.0. Details are in `docs/UPSTREAM.md`.
+- The B2C CLI setup guide puts `sfcc.*` scopes in Allowed Scopes, as Salesforce now recommends.
+- `sfcc-instance-safety` lists the new commands and warns that an import can continue after `site_archive_import` returns an error.
+- The validation report includes the Windows and Linux results.
+
 ## 3.0.0 (2026-12-23)
 
 The package grows from 10 skills to 22 and becomes a full toolkit, which is why this is a major version. Nothing is removed or renamed, and existing commands, options and defaults behave as before, so upgrading from 2.0.0 needs no changes to a project. Run the installer again to get the new skills. Without a configuration all 22 skills are installed.

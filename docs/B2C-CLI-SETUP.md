@@ -101,13 +101,20 @@ The tenant filter is the sandbox tenant ID: a four-character realm ID, an unders
 - Do not add shopper (SLAS) scopes to the Account Manager client. Shopper credentials stay in the separate SLAS client.
 - The Salesforce Commerce API role can be assigned to API clients only, not to user accounts.
 
-### Allowed scopes and default scopes
+### Default scopes and allowed scopes
 
-Both lists are identical.
+An API client has two scope lists. The CLI requests the `sfcc.*` scopes by name, so they belong in **Allowed Scopes**. Salesforce corrected its guidance on this in CLI 2.19.0. A client that already has them in both lists keeps working, because they are in Allowed Scopes too.
+
+**Default Scopes**, for identity and tenant filtering:
+
+```text
+mail roles tenantFilter openid profile
+```
+
+**Allowed Scopes**, depending on what you use:
 
 | Scope | Covers |
 |---|---|
-| `mail`, `roles`, `tenantFilter`, `openid` | Identity and tenant filtering |
 | `sfcc.jobs.rw` | Jobs |
 | `sfcc.scripts.rw` | Scripts (code versions) |
 | `sfcc.sites.rw` | Sites and cartridge paths |
@@ -118,17 +125,19 @@ Both lists are identical.
 | `sfcc.cdn-zones.rw` | eCDN |
 | `sfcc.storefront.storefronts.rw`, `sfcc.storefront.environments.rw`, `sfcc.storefront.deployments.rw` | Managed Runtime |
 
-Copy-paste scope string:
+Copy-paste string for Allowed Scopes:
 
 ```text
-mail roles tenantFilter openid sfcc.jobs.rw sfcc.scripts.rw sfcc.sites.rw sfcc.users.rw sfcc.roles.rw sfcc.catalogs.rw sfcc.scapi-schemas sfcc.custom-apis sfcc.cdn-zones.rw sfcc.storefront.storefronts.rw sfcc.storefront.environments.rw sfcc.storefront.deployments.rw
+sfcc.jobs.rw sfcc.scripts.rw sfcc.sites.rw sfcc.users.rw sfcc.roles.rw sfcc.catalogs.rw sfcc.scapi-schemas sfcc.custom-apis sfcc.cdn-zones.rw sfcc.storefront.storefronts.rw sfcc.storefront.environments.rw sfcc.storefront.deployments.rw
 ```
 
-**Only reading sites and cartridge paths?** Then ask for less. This is all Cartridge Compass needs, and it cannot change anything:
+**Only reading sites and cartridge paths?** Then ask for less. With the same Default Scopes, this one Allowed Scope is all Cartridge Compass needs, and it cannot change anything:
 
 ```text
-mail roles tenantFilter openid sfcc.sites
+sfcc.sites
 ```
+
+`b2c <command> --help` lists the scopes a command needs under REQUIRED SCOPES.
 
 ## Step 2: Create .env in the project root
 
@@ -273,7 +282,7 @@ b2c sites cartridges list --site-id Shop_US --json
 |---|---|
 | Browser opens, "client not found" | `SFCC_CLIENT_ID` is missing or is the SLAS ID. Check `.env` |
 | `401 invalid_client` | The client ID or secret is wrong, or the client is disabled in Account Manager |
-| 403 / "invalid scope" | The client is missing a scope from Step 1, or the tenant filter is not `abcd_001` |
+| 403 / "invalid scope" | The scope is missing in the client's Allowed Scopes (Step 1), or the tenant filter is not `abcd_001` |
 | Values not picked up | You are not in the project root. Run `b2c setup inspect` to see which sources are used |
 | `400 invalid_scope: Unknown/invalid tenant scope` | The client has no Salesforce Commerce API role, or its tenant filter does not include the sandbox tenant (`abcd_001`). See the [invalid_scope fix](#if-b2c-sites-list-fails-with-invalid_scope) in Step 4 |
 

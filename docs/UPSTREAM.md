@@ -4,10 +4,8 @@ The platform facts in the skills come from Salesforce documentation and the offi
 
 | Source | Version | Checked |
 |---|---|---|
-| `@salesforce/b2c-cli` | 2.17.0 | 2026-12-11 |
-| `@salesforce/b2c-cli`, only `docs` and `security scan` | 2.19.0 | 2026-12-23 |
-| B2C Developer Tooling repository (`SalesforceCommerceCloud/b2c-developer-tooling`) | commit `2f17953` | 2026-12-11 |
-| The same repository, only the security rules and skill names | commit `109f2f4` | 2026-12-23 |
+| `@salesforce/b2c-cli` | 2.19.0 | 2026-12-23 |
+| B2C Developer Tooling repository (`SalesforceCommerceCloud/b2c-developer-tooling`) | commit `109f2f4` | 2026-12-23 |
 | PWA Kit (`SalesforceCommerceCloud/pwa-kit`) | 3.22.0-dev | 2026-12-23 |
 
 What was checked at that version:
@@ -18,6 +16,14 @@ What was checked at that version:
 - MCP tool names, including `scapi_execute`, `site_archive_import` and `validate_xml_schema`.
 - Names of the official skills listed in `sfcc-safe-change/references/official-skills.md` and `sfcc-cross-repo/references/storefront-next.md`.
 - OCAPI deprecation wording, from the OCAPI versioning and deprecation policy.
+
+Result of the check from 2.17.0 to 2.19.0:
+
+- Every `b2c` command and option, MCP tool and official skill named in this package still exists. Commands were compared with the CLI's own manifest.
+- The Safety Mode and security rule guides did not change.
+- Scope guidance changed: `sfcc.*` scopes belong in Allowed Scopes. `docs/B2C-CLI-SETUP.md` follows it.
+- `site_archive_import` can return an error while the import continues. `sfcc-instance-safety` warns about it.
+- New: the `b2c-agentic` plugin, `b2c search`, `b2c agentic-search` and `b2c mrt project manage-access set`.
 
 ## Checking for drift
 
