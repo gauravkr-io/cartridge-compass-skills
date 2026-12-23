@@ -30,6 +30,7 @@ Some agents enforce permissions and some do not. This skill is the same discipli
 - `b2c project ...` and `b2c security scan`, which read local source
 - `b2c code list`, `b2c sites list`, `b2c sites cartridges list`
 - `b2c logs ...` (mind personal data in the output)
+- `b2c metrics ...`, `b2c search status` and `b2c mrt project manage-access get`
 - `b2c scapi custom status`, `b2c scapi replications list` and `get`
 - `b2c setup inspect`, which shows the resolved configuration and safety settings with secrets masked. Never add `--unmask`
 - `b2c content export` and `list`, `b2c cap validate`, `b2c cap list`, which change nothing on the instance
@@ -48,13 +49,15 @@ Name the exact command, the instance and the effect, then wait for a clear yes. 
 | Replication | `b2c scapi replications publish` |
 | Sandboxes | create, delete, reset, start, stop, restart |
 | Access | `b2c am` and `b2c bm` users and roles, API clients, `b2c slas` clients |
-| Edge and runtime | `b2c ecdn` changes, `b2c mrt` bundle pushes and environment changes |
+| Edge and runtime | `b2c ecdn` changes, `b2c mrt` bundle pushes, environment changes and `project manage-access set` |
 | Commerce apps | `b2c cap install` and `uninstall` |
 | Debugger | `b2c debug` sessions and breakpoints. Evaluating an expression can change application state |
 | Configuration | `b2c setup` commands that write a value, which can edit `dw.json` or `.env` |
-| MCP tools | `cartridge_deploy`, `webdav_put`, `scapi_execute`, `site_archive_import`, `debug_evaluate`, `debug_set_breakpoints`, `debug_control` |
+| MCP tools | `cartridge_deploy`, `webdav_put`, `scapi_execute`, `site_archive_import`, `debug_evaluate`, `debug_set_breakpoints`, `debug_capture_at_breakpoint`, `debug_control` |
 
 `scapi_execute` and `site_archive_import` can write business data without any CLI command, for example products, promotions and catalog assignments. A `scapi_execute` call that only reads (a GET, or a search) needs no approval. Ask before any call that creates, updates or deletes, and before every `site_archive_import`. Run `validate_xml_schema` or `b2c validate` on the XML first.
+
+An error from `site_archive_import` does not prove that the import stopped. After 15 minutes the tool returns an error that names the job execution, and the import continues on the instance. Check that job before you run anything again.
 
 This list is not complete, and new commands appear with each CLI release. If a command is not clearly read-only, treat it as state-changing.
 

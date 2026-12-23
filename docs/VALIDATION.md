@@ -10,6 +10,8 @@ For version 3.0.0, on 2026-12-23. It lists what was run, what was not, and the k
 |---|---|
 | Full test suite, Node.js 24 on macOS | 85 tests, all pass |
 | Full test suite, Node.js 18.17.1 on macOS | 85 tests, all pass |
+| GitHub CI for the 3.0.0 commit: Windows, Linux and macOS, each with Node.js 18, 22 and 24 | All nine runs pass |
+| Commands, options, MCP tools and official skill names compared with B2C CLI 2.19.0 | All exist. See [UPSTREAM.md](UPSTREAM.md) |
 | Validator: format, names, versions, links between files, script copies, catalog, README, trigger prompts, writing style | 22 skills, 0 errors |
 | `claude plugin validate` | Passed. One warning about an install line in the README |
 | Official links in the skills, documents and script | 60 addresses opened. Five were wrong and were corrected, then opened again |
@@ -58,6 +60,7 @@ Run on a copy of a project with the complete SFRA base, a custom cartridge and t
 
 - **Resolution.** 191 answers (125 routes, 66 files) agreed with a separately written resolver.
 - **Planted mistakes.** A removed CSRF check, a removed login check, a missing `next()`, a query built from input, a missing hook script and more. All were reported, and harmless changes were not.
+- **History.** 52 of its commits were checked with `gate pr`. None failed, and the slowest took under one second.
 - **SFRA as new code.** 16 POST routes of the base have no CSRF check. Salesforce's scanner and `audit` report the same 16. They come from Salesforce, so expect them when you copy a base controller.
 
 Four corrections came from this: a route with only `generateToken` counted as protected, a deleted security check and a missing `next()` were not reported and now have their own rules, and `unescaped-output` no longer reports form field attributes, which SFRA encodes itself. That took its findings on the SFRA templates from 277 to 36.
@@ -75,9 +78,8 @@ On a generated repository with 5,000 script files: `gate commit` 0.1 seconds, `a
 - **Agent behavior.** `evals/triggers.json` has prompts for each skill, but no runner. Whether an agent picks the right one of 22 skills, and follows it, is not measured.
 - **Site paths through the B2C CLI.** The commands and their output fields were read in the CLI source. The flow was run with a stand-in for the CLI, not against an instance.
 - **A live instance.** Nothing was deployed. Services, jobs, custom APIs and forms from the examples did not run on SFCC.
-- **SFRA source code.** The repository needs access. The `sfra` sample is a small imitation.
 - **PWA Kit examples.** The component and test examples follow the public template and were not executed.
-- **Windows and Linux for this version.** The build pipeline covers both when the change is pushed.
+- **The optional Git pre-commit hook on Windows.** The test suite passes there, but the hook itself was not tried.
 - **Storefront Next projects**, apart from detection.
 
 ## Known limits
