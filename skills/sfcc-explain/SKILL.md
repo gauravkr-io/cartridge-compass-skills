@@ -4,7 +4,7 @@ description: Explain how existing Salesforce B2C Commerce (SFCC) code works and 
 license: Proprietary. LICENSE.txt has complete terms
 metadata:
   author: cartridge-compass
-  version: "3.0.0"
+  version: "3.0.1"
 ---
 
 # Explain and document SFCC code

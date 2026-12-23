@@ -15,7 +15,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 
-const VERSION = '3.0.0';
+const VERSION = '3.0.1';
 const SKIP_DIRS = new Set(['node_modules', '.git', 'dist', 'build', 'coverage', '.next', '.cache', '.idea', '.vscode', '.turbo', 'out', '.react-router', '.claude', '.cursor', '.agents', '.github', '.sfcc-kit']);
 const NEVER_READ = /(^|\/)(dw\.json|\.env(\..*)?|.*\.(pem|key|p12|pfx|jks))$/;
 const MAX_FILES = 60000;

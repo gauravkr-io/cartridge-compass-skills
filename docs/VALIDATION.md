@@ -1,6 +1,6 @@
 # Validation report
 
-For version 3.0.0, on 2026-12-23. It lists what was run, what was not, and the known limits.
+For versions 3.0.0 and 3.0.1, on 2026-12-23. Version 3.0.1 changes only documentation, skill text and the version number. It lists what was run, what was not, and the known limits.
 
 **In short:** the script, the installer and the package checks are tested automatically. The skills were checked for structure, sources and working code examples. They were not tested on a live SFCC instance, and how agents behave with them was not measured.
 

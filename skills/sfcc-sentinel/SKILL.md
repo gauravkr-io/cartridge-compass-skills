@@ -4,7 +4,7 @@ description: Checkpoint for a Salesforce B2C Commerce (SFCC) change before it is
 license: Proprietary. LICENSE.txt has complete terms
 metadata:
   author: cartridge-compass
-  version: "3.0.0"
+  version: "3.0.1"
 ---
 
 # Sentinel: checks before commit, push and pull request
