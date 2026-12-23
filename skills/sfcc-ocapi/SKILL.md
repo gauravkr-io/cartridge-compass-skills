@@ -4,7 +4,7 @@ description: Maintain existing Open Commerce API (OCAPI) integrations in Salesfo
 license: Proprietary. LICENSE.txt has complete terms
 metadata:
   author: cartridge-compass
-  version: "3.0.0"
+  version: "3.0.1"
 ---
 
 # Maintain and migrate OCAPI

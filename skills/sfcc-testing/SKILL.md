@@ -4,7 +4,7 @@ description: Decide and write tests for Salesforce B2C Commerce (SFCC) code: SFR
 license: Proprietary. LICENSE.txt has complete terms
 metadata:
   author: cartridge-compass
-  version: "3.0.0"
+  version: "3.0.1"
 ---
 
 # Test SFCC code

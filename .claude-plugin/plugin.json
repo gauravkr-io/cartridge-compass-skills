@@ -1,6 +1,6 @@
 {
   "name": "compass-skills",
-  "version": "3.0.0",
+  "version": "3.0.1",
   "description": "Agent skills for Salesforce B2C Commerce (SFCC): understand a workspace, build in SFRA, PWA Kit and SCAPI, debug, test, audit security and performance, and check a change with Sentinel before commit, push or pull request.",
   "author": {
     "name": "Cartridge Compass"

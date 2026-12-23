@@ -4,7 +4,7 @@ description: Find the root cause of a defect in Salesforce B2C Commerce (SFCC) b
 license: Proprietary. LICENSE.txt has complete terms
 metadata:
   author: cartridge-compass
-  version: "3.0.0"
+  version: "3.0.1"
 ---
 
 # Debug SFCC problems

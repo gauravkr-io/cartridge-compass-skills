@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 3.0.1 (2026-12-23)
+
+Corrections to documentation and skill text. Commands, options and rules are the same as in 3.0.0. Run the installer again to get the new skill text.
 
 - Checked against Salesforce B2C CLI 2.19.0. Details are in `docs/UPSTREAM.md`.
 - The B2C CLI setup guide puts `sfcc.*` scopes in Allowed Scopes, as Salesforce now recommends.

@@ -4,7 +4,7 @@ description: Configure this SFCC skill set itself: list the sfcc skills, turn si
 license: Proprietary. LICENSE.txt has complete terms
 metadata:
   author: cartridge-compass
-  version: "3.0.0"
+  version: "3.0.1"
 ---
 
 # Configure the toolkit

@@ -4,7 +4,7 @@ description: Audit Salesforce B2C Commerce (SFCC) performance from code and from
 license: Proprietary. LICENSE.txt has complete terms
 metadata:
   author: cartridge-compass
-  version: "3.0.0"
+  version: "3.0.1"
 ---
 
 # Performance audit

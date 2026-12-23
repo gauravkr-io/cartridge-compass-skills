@@ -4,7 +4,7 @@ description: Optional shared team memory for a Salesforce B2C Commerce (SFCC) pr
 license: Proprietary. LICENSE.txt has complete terms
 metadata:
   author: cartridge-compass
-  version: "3.0.0"
+  version: "3.0.1"
 ---
 
 # Shared team context
