@@ -4,7 +4,7 @@ description: Guard rails for anything that touches a Salesforce B2C Commerce (SF
 license: Proprietary. LICENSE.txt has complete terms
 metadata:
   author: cartridge-compass
-  version: "2.0.0"
+  version: "3.0.0"
 ---
 
 # Instance and credential safety
@@ -114,3 +114,5 @@ Approval inside the tool is separate from approval by the user. A `confirm` prom
 
 - Never reset, revert, force-push or discard changes you did not make without explicit instruction.
 - Do not commit generated files, credentials or instance exports that contain customer data.
+
+If a skill named here is not installed, do that step yourself from its description and say so.

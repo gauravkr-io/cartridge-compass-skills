@@ -2,6 +2,8 @@
 
 **Cartridge Compass Skills**: agent skills that help AI coding agents work correctly in Salesforce B2C Commerce (SFCC) projects. Works with Claude Code, Cursor, GitHub Copilot and Codex.
 
+**Know what runs. Change what you mean. Ship what you checked.**
+
 [![CI](https://github.com/gauravkr-io/cartridge-compass-skills/actions/workflows/ci.yml/badge.svg)](https://github.com/gauravkr-io/cartridge-compass-skills/actions/workflows/ci.yml)
 [![License: commercial](https://img.shields.io/badge/license-commercial-lightgrey.svg)](LICENSE.txt)
 ![Node.js 18.17+](https://img.shields.io/badge/node-%3E%3D18.17-brightgreen.svg)
@@ -9,7 +11,7 @@
 
 AI coding agents know SFCC in general. They do not know which copy of `Cart.js` runs on your UK site, which of your repositories owns a cartridge, or which sites a change to a shared helper reaches. These skills give an agent a method and a tool for exactly those questions, and the discipline to say "unknown" when the project does not tell it.
 
-They complement Salesforce's official [B2C Developer Tooling](https://github.com/SalesforceCommerceCloud/b2c-developer-tooling). The official skills teach the platform and trace one cartridge path. These skills cover many sites at once, several repositories, change impact and legacy code.
+They complement Salesforce's official [B2C Developer Tooling](https://github.com/SalesforceCommerceCloud/b2c-developer-tooling). The official skills teach the platform and trace one cartridge path. These skills cover many sites at once, several repositories, change impact and legacy code, and they check a change before it leaves your machine.
 
 ![Cartridge Compass Skills overview: project intelligence for AI coding agents working on Salesforce B2C Commerce](assets/images/overview.png)
 
@@ -30,27 +32,62 @@ Agents make the same SFCC mistakes again and again:
 - inventing APIs, hooks, endpoints or cartridge paths
 - treating the repository they are in as the whole system
 - deploying or changing an instance without being asked
+- saying "all checks pass" when no check ran
 
 Each skill below exists to stop one of these.
 
 ## What you get
 
+**Understand**
+
 | Skill | The question it answers |
 |---|---|
-| `sfcc-orient` | What is this project? Which repositories, which architectures, which sites, what is not configured |
+| `sfcc-orient` | What is this project: repositories, architectures, sites, and what is not configured |
 | `sfcc-what-runs` | Which controller chain, template, script or hook actually runs, on which site |
-| `sfcc-blast-radius` | Which sites does this change reach, and what depends on the file |
-| `sfcc-safe-change` | Where does the code go, which SFRA pattern, how to validate |
-| `sfcc-legacy` | How to change SiteGenesis controllers and pipelines, and prove legacy code is unreachable before removing it |
-| `sfcc-verify-api` | Does this API, hook, endpoint or custom attribute exist, is it current, and is this import XML valid |
-| `sfcc-cross-repo` | How do several repositories, and a headless storefront, fit together |
+| `sfcc-explain` | How does this flow work, end to end, and write it down as documentation |
+| `sfcc-cross-repo` | How several repositories, and a headless storefront, fit together |
+| `sfcc-team-context` | Optional. What earlier work decided and why, shared through Git |
+
+**Build**
+
+| Skill | The question it answers |
+|---|---|
+| `sfcc-safe-change` | Where does this change go, and what is the plan before writing code |
+| `sfcc-cartridge-build` | Build in cartridges: routes, models, ISML, forms, hooks, services, jobs, custom objects, caching |
+| `sfcc-headless-build` | Build in PWA Kit or Storefront Next: data, state, rendering, SEO, checkout, Managed Runtime |
+| `sfcc-scapi` | Choose, call, extend and secure SCAPI, SLAS and custom APIs |
+| `sfcc-ocapi` | Keep existing OCAPI integrations working and move them to SCAPI |
+| `sfcc-legacy` | Work in SiteGenesis and pipelines, and prove what can be deleted |
+| `sfcc-debug` | Find the root cause of a defect before changing code |
+
+**Verify**
+
+| Skill | The question it answers |
+|---|---|
+| `sfcc-testing` | What to test, at which level, with which mocks, and what is not covered |
 | `sfcc-review` | Does this change contain an SFCC-specific mistake |
+| `sfcc-sentinel` | Is this ready to commit, push or open as a pull request |
+| `sfcc-blast-radius` | Which sites a change reaches, and what depends on the file |
+| `sfcc-verify-api` | Does this API, hook, endpoint or attribute exist, and is it current |
+
+**Audit**
+
+| Skill | The question it answers |
+|---|---|
+| `sfcc-security-audit` | Where can this code base be attacked, with evidence |
+| `sfcc-performance-audit` | What makes the storefront slow or unstable under load |
+| `sfcc-health` | Technical debt, cartridge dependencies, configuration problems and what to refactor first |
+
+**Protect**
+
+| Skill | The question it answers |
+|---|---|
 | `sfcc-instance-safety` | What may be run against an instance without asking |
-| `sfcc-team-context` | Optional. What did earlier work on this project decide and why, shared through Git. Off until you turn it on |
+| `sfcc-toolkit` | Choose which of these skills are on, and set the gate rules |
 
-![Ten skills grouped into understand, change, scope and check](docs/images/skills-architecture.svg)
+![Twenty-two skills grouped into understand, build, verify, audit and protect](docs/images/skills-architecture.svg)
 
-Five of the skills bundle `compass.mjs`, a read-only script with no dependencies. It resolves these questions for every site at once and groups the sites that share an answer.
+Nine of the skills bundle `compass.mjs`, a read-only script with no dependencies. It answers these questions from your code, for every site at once. Prompts and details for each skill: [docs/SKILLS.md](docs/SKILLS.md).
 
 ## Quick start
 
@@ -64,7 +101,7 @@ Requirements: [Node.js](https://nodejs.org) 18.17 or newer and an agent that rea
 | Salesforce's B2C Developer Tooling (the `b2c` CLI and the `b2c-dx-mcp` server), optional | 22.19 |
 | A Storefront Next project, if you build one | The version in that project. Current projects need 24 |
 
-The B2C Developer Tooling is optional. Without it, every skill still works and the agent falls back to the script, your project code and the official documentation. If your Node.js is older than 22.19, the installer prints a notice and installs normally. Nothing stops or breaks.
+The B2C Developer Tooling is optional ([setup guide](docs/B2C-CLI-SETUP.md)). Without it, every skill still works and the agent falls back to the script, your project code and the official documentation. If your Node.js is older than 22.19, the installer prints a notice and installs normally. Nothing stops or breaks.
 
 Open your terminal in the SFCC project folder (or the folder that contains your repositories), then pick one way.
 
@@ -113,9 +150,63 @@ Start a new agent session and ask: *"Orient yourself in this SFCC project."*
 
 Nothing else is required. For the complete guide, including site configuration and troubleshooting, read [SETUP.md](SETUP.md).
 
+## Sentinel: check before you commit, push or open a pull request
+
+Ask: *"I am ready to commit, check it first."* The `sfcc-sentinel` skill reads the change, finds SFCC-specific problems, runs the lint, tests and build your project has, and gives a verdict.
+
+```text
+## high (1)
+- [replace-drops-middleware] server.replace drops protection the replaced route had. Fix: Repeat the listed middleware in the new chain.
+    cartridges/app_custom_shop/cartridge/controllers/Account.js:4  Route Save in app_storefront_base had: CSRF check, POST restriction.
+
+## NOT RUN by this tool
+- (.) npm run lint
+
+Result: BLOCKED by 1 finding(s) of severity high or higher.
+```
+
+A check that did not run is reported as NOT RUN. The agent never commits, pushes or opens a pull request without your yes for that action. Details: [docs/SENTINEL.md](docs/SENTINEL.md).
+
+## Choose your skills
+
+You can install all skills or only the ones a project needs.
+
+| You want | Command |
+|---|---|
+| All skills (the default) | `node ~/cartridge-compass-skills/install.cjs --agent claude` |
+| All skills again, after turning some off | `node ~/cartridge-compass-skills/install.cjs --agent claude --all` |
+| A suggestion for this project | `node ~/cartridge-compass-skills/install.cjs --recommend` |
+| A set for one architecture | `node ~/cartridge-compass-skills/install.cjs --agent claude --profile hybrid` |
+| Single skills on or off | `node ~/cartridge-compass-skills/install.cjs --agent claude --enable sfcc-scapi --disable sfcc-ocapi` |
+| To see what is on, and why | `node ~/cartridge-compass-skills/install.cjs --agent claude --status` |
+
+On Windows use `"$HOME\cartridge-compass-skills\install.cjs"`. The choice is saved in `compass.skills.json`.
+
+Profiles: `core`, `sfra`, `headless`, `hybrid`, `legacy`, `all`. Single skills, such as SCAPI and OCAPI, switch separately, per project or for all your projects. Nothing is detected and changed on its own. Details: [docs/CONFIGURATION.md](docs/CONFIGURATION.md).
+
 ## Tell it about your sites
 
-Without cartridge paths the skills still work and say that precedence is unknown. For per-site answers, add `compass.sites.json` to the project root:
+Without cartridge paths the skills still work and say that precedence is unknown. For per-site answers, choose one of two ways:
+
+| | Option A: official B2C CLI | Option B: manual setup |
+|---|---|---|
+| Choose it when | You have the B2C CLI configured, or can get a Client ID and Client Secret for it | You do not have the B2C CLI and do not plan to set it up |
+| Where the paths come from | The agent reads them from your Business Manager instance through the CLI | You write them into `compass.sites.json` once |
+| `compass.sites.json` | Not needed | Needed, unless your repositories contain `site.xml` files |
+| Keeping it current | Read again in each session | You update the file when a path changes |
+| Needs | Node.js 22.19 or newer, an Account Manager API client, access to the instance | Nothing beyond these skills |
+
+### Option A: with the official B2C CLI
+
+1. Install and configure the CLI with your Client ID, Client Secret, hostname, short code and tenant ID. Follow the **[B2C CLI setup guide](docs/B2C-CLI-SETUP.md)**.
+2. Check that `b2c sites list` shows your sites.
+3. Ask your agent: *"Orient yourself in this SFCC project. Get the cartridge paths with the B2C CLI."*
+
+You do not need to create or maintain `compass.sites.json`. The agent uses read-only CLI commands. The bundled script itself never contacts an instance.
+
+### Option B: manual setup, without the CLI
+
+Add `compass.sites.json` to the project root:
 
 ```json
 {
@@ -190,38 +281,49 @@ The table of which official skill to load for which task is in `skills/sfcc-safe
 | `resolve --file scripts/x.js` | Which copy of a script or model wins, and whether lower copies still run |
 | `hooks --point <name>` | Registrations in cartridge path order per site |
 | `impact <file>` | Sites reached, status per site, and what depends on the file |
+| `gate commit`, `gate push`, `gate pr` | Findings in a change, sites reached, removed interfaces, project checks that still have to run. Exits with 1 when blocked and 2 when it could not check |
+| `audit security`, `audit performance`, `audit quality` | The same rules over the whole code base |
+| `deps` | Cartridges that require each other by name, cycles, `superModule` without a base |
 | `metadata --find c_name` | Where a custom attribute, system object extension or custom object type is defined in metadata XML. `Product.c_name` limits it to one object type |
 
-Add `--json` for structured output, `--site A,B` to limit sites, `--path a:b:c` to test one path.
+Add `--json` for structured output, `--site A,B` to limit sites, `--path a:b:c` to test one path, `--base <ref>` to compare a gate with another branch.
 
 ## How the agent uses it
 
-1. The agent loads only each skill's name and description at startup, about 100 tokens per skill.
-2. When a task matches, it reads that skill's instructions, about 1,000 to 1,900 tokens.
+1. The agent loads only each skill's name and description at startup, about 100 to 150 tokens per skill. A profile keeps the list short.
+2. When a task matches, it reads that skill's instructions, about 1,000 to 2,000 tokens.
 3. It runs the bundled script for facts and reads a reference file only when needed.
 4. With Salesforce's `b2c project` command installed, `sfcc-what-runs` feeds it each site's path for a deeper trace.
-5. With `b2c validate` and `b2c security scan` installed, `sfcc-verify-api` and `sfcc-review` use them as local, read-only checks.
+5. With `b2c validate` and `b2c security scan` installed, `sfcc-verify-api`, `sfcc-review` and `sfcc-sentinel` use them as local, read-only checks.
 
 ## Safe by design
 
-- The script reads source files only. It never writes. With team context on, it also reads the context folder and a small local settings file, and runs read-only `git log` and `git status` to check who did the work before a name goes into an entry.
+- The script reads source files only. It never writes. `gate` also runs read-only Git commands, and never your project's scripts. With team context on, it also reads the context folder and a small local settings file, and runs read-only `git log` and `git status` to check who did the work before a name goes into an entry.
 - It never reads `dw.json`, `.env` files, keys or certificates.
 - It never contacts an instance or the network.
 - `sfcc-instance-safety` tells the agent which `b2c` commands and MCP tools are read-only and which change an instance, and recommends Salesforce's Safety Mode (`READ_ONLY`, `confirm` rules) so the tools enforce it.
-- The installer copies skill folders and never overwrites a skill it did not install.
+- The installer copies skill folders, removes the ones you turn off, and never touches a skill it did not install.
 - No dependencies.
 
 Details: [SECURITY.md](SECURITY.md).
 
 ## Limits
 
-Static analysis sees local code. It does not see computed route or template names, code loaded with `importScript`, Business Manager configuration, content on the instance, or repositories that were not scanned. Every answer says so. Skills guide an agent, and an agent can still be wrong. Review changes before they ship.
+Static analysis sees local code. It does not see computed route or template names, code loaded with `importScript`, Business Manager configuration, content on the instance, or repositories that were not scanned. Every answer says so. Skills guide an agent, and an agent can still be wrong. Review changes before they ship. What was tested, and what was not, is in [docs/VALIDATION.md](docs/VALIDATION.md).
 
 ## Documentation
 
 | Guide | For |
 |---|---|
 | **[SETUP.md](SETUP.md)** | **Complete setup guide for macOS and Windows, step by step** |
+| **[docs/B2C-CLI-SETUP.md](docs/B2C-CLI-SETUP.md)** | **Install and configure the official B2C CLI and MCP tools (optional)** |
+| [docs/SKILLS.md](docs/SKILLS.md) | Every skill, with prompts, and which SFCC feature it covers |
+| [docs/CONFIGURATION.md](docs/CONFIGURATION.md) | Profiles, turning skills on and off, gate settings |
+| [docs/SENTINEL.md](docs/SENTINEL.md) | Checks before commit, push and pull request, with all rules |
+| [docs/EXAMPLES.md](docs/EXAMPLES.md) | SFRA, PWA Kit, hybrid and legacy examples |
+| [docs/SFCC-RESEARCH.md](docs/SFCC-RESEARCH.md) | Platform facts and their official sources |
+| [docs/REFERENCE-ANALYSIS.md](docs/REFERENCE-ANALYSIS.md) | What was learned from the Ponytail project |
+| [docs/VALIDATION.md](docs/VALIDATION.md) | What was tested, what was not, known limits |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | How it is built and why |
 | [docs/TEAM-CONTEXT.md](docs/TEAM-CONTEXT.md) | Optional shared team context: setup, format, approval workflow, design decisions |
 | [docs/CI.md](docs/CI.md) | Run validation, the security scan and change impact in GitHub Actions |

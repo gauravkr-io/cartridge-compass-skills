@@ -4,7 +4,7 @@ description: Find which code actually runs in a Salesforce B2C Commerce (SFCC) p
 license: Proprietary. LICENSE.txt has complete terms
 metadata:
   author: cartridge-compass
-  version: "2.0.0"
+  version: "3.0.0"
 ---
 
 # What runs, on which site
@@ -47,7 +47,7 @@ Sites with an identical answer are grouped, so a 20-site estate reads as a few l
 | `error at runtime` | The leftmost file with that controller name does not define the action and does not extend | The platform selected a file by name and does not fall through. This is usually the bug |
 | `pipeline` | No controller of that name exists on the path, so a pipeline serves it | Use the sfcc-legacy skill |
 | `not determined` | Route names are computed in code | Read the file |
-| `precedence unknown` | No cartridge path is configured | List the candidates and ask for the path. Do not pick one |
+| `precedence unknown` | No cartridge path is configured | Get the path with `b2c sites cartridges list --site-id <id> --json` when the B2C CLI is configured (sfcc-orient has the steps). Otherwise list the candidates and ask for the path. Do not pick one |
 
 A note that cartridges are "not in the scanned code, left of the result" means the answer may be wrong for that site. Say so.
 
@@ -88,3 +88,5 @@ The essentials. Full table with sources: [references/resolution-rules.md](refere
 ## Reporting
 
 State the site or sites, the file path, the rule that made it win, and anything you could not verify. Never answer "the Cart controller" without naming the cartridge.
+
+If a skill named here is not installed, do that step yourself from its description and say so.

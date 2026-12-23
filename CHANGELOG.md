@@ -1,5 +1,21 @@
 # Changelog
 
+## 3.0.0 (2026-12-23)
+
+The package grows from 10 skills to 22 and becomes a full toolkit, which is why this is a major version. Nothing is removed or renamed, and existing commands, options and defaults behave as before, so upgrading from 2.0.0 needs no changes to a project. Run the installer again to get the new skills. Without a configuration all 22 skills are installed.
+
+- **Sentinel.** New skill `sfcc-sentinel` with three stages: before commit, before push, before a pull request. It judges findings, runs the project's own checks and reports what did not run. It never commits, pushes or opens a pull request without approval.
+- New read-only commands `compass.mjs gate`, `audit` and `deps`. `gate` checks added lines, compares controller routes with their previous version so a deleted CSRF check, login check or `next()` is reported, and never runs project scripts.
+- **Skill selection.** `compass.skills.json` in the project or home folder, profiles (`core`, `sfra`, `headless`, `hybrid`, `legacy`, `all`), and the installer options `--all`, `--profile`, `--enable`, `--disable`, `--status` and `--recommend`. SCAPI and OCAPI switch separately.
+- New build skills: `sfcc-cartridge-build`, `sfcc-headless-build`, `sfcc-scapi`, `sfcc-ocapi`.
+- New skills to investigate and verify: `sfcc-debug`, `sfcc-explain`, `sfcc-testing`.
+- New audit skills: `sfcc-security-audit`, `sfcc-performance-audit`, `sfcc-health`.
+- New skill `sfcc-toolkit` to configure the set from a chat.
+- `sfcc-safe-change` can stop at a plan. All skills say what to do when a skill they name is turned off.
+- New [B2C CLI setup guide](docs/B2C-CLI-SETUP.md). README and SETUP now show two ways to provide cartridge paths: the official B2C CLI, or `compass.sites.json` as before. `sfcc-orient` reads the paths through a configured CLI, so no sites file is needed.
+- New documents: skill catalog, configuration, Sentinel, examples, research with official sources, reference analysis and validation report.
+- Six sample projects (SFRA, PWA Kit, SCAPI with OCAPI, hybrid, risky, legacy) and tests for the new commands and the selection.
+
 ## 2.0.0 (2026-12-11)
 
 The headline is a new optional skill. Nothing is removed or renamed, and nothing changes until a developer turns the new feature on, so upgrading from 1.2.0 needs no changes to a project. Run the installer again to get the new skill.

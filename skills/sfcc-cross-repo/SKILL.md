@@ -4,7 +4,7 @@ description: Reason across several repositories in a Salesforce B2C Commerce (SF
 license: Proprietary. LICENSE.txt has complete terms
 metadata:
   author: cartridge-compass
-  version: "2.0.0"
+  version: "3.0.0"
 ---
 
 # Work across repositories
@@ -64,3 +64,5 @@ In a hybrid storefront some URLs are served by the headless application and othe
 - Do not copy code between repositories to avoid a dependency. Ask how the project shares code.
 - Each repository has its own conventions, build and tests. Read them per repository.
 - Run `b2c` commands from the folder that holds the intended `dw.json`, or pass `--config`. The CLI searches upward for it, so a repository with its own `dw.json` can point at a different instance.
+
+If a skill named here is not installed, do that step yourself from its description and say so.

@@ -4,7 +4,7 @@ description: Work safely in legacy Salesforce B2C Commerce (SFCC) code: SiteGene
 license: Proprietary. LICENSE.txt has complete terms
 metadata:
   author: cartridge-compass
-  version: "2.0.0"
+  version: "3.0.0"
 ---
 
 # Legacy and hybrid SFCC code
@@ -68,3 +68,5 @@ Only `replaced-unreferenced`, confirmed by the team, is a removal candidate.
 - Migrate by route or feature, and re-run sfcc-what-runs after each step to confirm which copy is live per site.
 - New API work goes to SCAPI. OCAPI is deprecated.
 - Migrating to Storefront Next page by page is a hybrid setup, where the new storefront serves some routes and the legacy cartridges serve the rest. Establish which side serves each URL before editing either. The seams are in the sfcc-cross-repo skill, and the official `sfnext-hybrid-storefronts` skill covers the routing configuration.
+
+If a skill named here is not installed, do that step yourself from its description and say so.

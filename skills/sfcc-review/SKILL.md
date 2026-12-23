@@ -4,12 +4,14 @@ description: Review Salesforce B2C Commerce (SFCC) code changes for the mistakes
 license: Proprietary. LICENSE.txt has complete terms
 metadata:
   author: cartridge-compass
-  version: "2.0.0"
+  version: "3.0.0"
 ---
 
 # Review an SFCC change
 
 A general code review misses the failures that are particular to SFCC. Run this checklist in addition to normal review, and report findings with file, line, the rule and the evidence.
+
+For a check before commit, push or pull request that also runs the project's own lint, tests and build, use sfcc-sentinel. It uses this checklist for the review part.
 
 ## 1. Is the change in code that runs?
 
@@ -75,3 +77,5 @@ Findings from a project baseline file (`.b2c-security-baseline.json`) are accept
 ## Reporting
 
 Order findings by consequence: wrong sites affected, security, silent behavior change, then maintainability. For each: what, where, why it matters on this platform, and the smallest fix. State what you could not check, such as instance configuration or code in repositories you do not have.
+
+If a skill named here is not installed, do that step yourself from its description and say so.

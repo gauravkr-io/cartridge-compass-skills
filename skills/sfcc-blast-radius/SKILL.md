@@ -4,7 +4,7 @@ description: Work out what a code change will affect in a Salesforce B2C Commerc
 license: Proprietary. LICENSE.txt has complete terms
 metadata:
   author: cartridge-compass
-  version: "2.0.0"
+  version: "3.0.0"
 ---
 
 # Blast radius before a change
@@ -71,3 +71,5 @@ Smallest safe option: <edit here | extend from a site cartridge | guard by an ex
 - Only list dependents you actually found. Absence in the output is not proof of absence.
 - If cartridge paths are not configured, say that site scope is unknown. Do not estimate it from cartridge names.
 - Never edit base SFRA (`app_storefront_base`) or the `modules` folder to make a change. Extend from a cartridge further left.
+
+If a skill named here is not installed, do that step yourself from its description and say so.
