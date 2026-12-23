@@ -5,7 +5,10 @@ The platform facts in the skills come from Salesforce documentation and the offi
 | Source | Version | Checked |
 |---|---|---|
 | `@salesforce/b2c-cli` | 2.17.0 | 2026-12-11 |
+| `@salesforce/b2c-cli`, only `docs` and `security scan` | 2.19.0 | 2026-12-23 |
 | B2C Developer Tooling repository (`SalesforceCommerceCloud/b2c-developer-tooling`) | commit `2f17953` | 2026-12-11 |
+| The same repository, only the security rules and skill names | commit `109f2f4` | 2026-12-23 |
+| PWA Kit (`SalesforceCommerceCloud/pwa-kit`) | 3.22.0-dev | 2026-12-23 |
 
 What was checked at that version:
 

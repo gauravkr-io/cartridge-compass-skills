@@ -1,0 +1,34 @@
+{
+  "profiles": {
+    "core": "Works in every SFCC project",
+    "sfra": "Cartridge storefronts built on SFRA, and their integrations",
+    "headless": "PWA Kit and Storefront Next storefronts",
+    "hybrid": "SFRA or SiteGenesis pages together with a headless storefront",
+    "legacy": "SiteGenesis controllers and pipelines, with or without SFRA",
+    "all": "Every skill"
+  },
+  "skills": {
+    "sfcc-orient": { "group": "Understand", "profiles": ["core"], "summary": "What is this project: repositories, architectures, sites, and what is not configured" },
+    "sfcc-what-runs": { "group": "Understand", "profiles": ["core"], "summary": "Which controller chain, template, script or hook actually runs, on which site" },
+    "sfcc-explain": { "group": "Understand", "profiles": ["core"], "summary": "How does this flow work, end to end, and write it down as documentation" },
+    "sfcc-cross-repo": { "group": "Understand", "profiles": ["headless", "hybrid"], "summary": "How several repositories, and a headless storefront, fit together" },
+    "sfcc-team-context": { "group": "Understand", "profiles": ["all"], "summary": "Optional. What earlier work decided and why, shared through Git" },
+    "sfcc-safe-change": { "group": "Build", "profiles": ["core"], "summary": "Where does this change go, and what is the plan before writing code" },
+    "sfcc-cartridge-build": { "group": "Build", "profiles": ["sfra", "hybrid", "legacy"], "summary": "Build in cartridges: routes, models, ISML, forms, hooks, services, jobs, custom objects, caching" },
+    "sfcc-headless-build": { "group": "Build", "profiles": ["headless", "hybrid"], "summary": "Build in PWA Kit or Storefront Next: data, state, rendering, SEO, checkout, Managed Runtime" },
+    "sfcc-scapi": { "group": "Build", "profiles": ["headless", "hybrid"], "summary": "Choose, call, extend and secure SCAPI, SLAS and custom APIs" },
+    "sfcc-ocapi": { "group": "Build", "profiles": ["legacy"], "summary": "Keep existing OCAPI integrations working and move them to SCAPI" },
+    "sfcc-legacy": { "group": "Build", "profiles": ["legacy"], "summary": "Work in SiteGenesis and pipelines, and prove what can be deleted" },
+    "sfcc-debug": { "group": "Build", "profiles": ["core"], "summary": "Find the root cause of a defect before changing code" },
+    "sfcc-testing": { "group": "Verify", "profiles": ["sfra", "headless", "hybrid", "legacy"], "summary": "What to test, at which level, with which mocks, and what is not covered" },
+    "sfcc-review": { "group": "Verify", "profiles": ["core"], "summary": "Does this change contain an SFCC-specific mistake" },
+    "sfcc-sentinel": { "group": "Verify", "profiles": ["core"], "summary": "Is this ready to commit, push or open as a pull request" },
+    "sfcc-blast-radius": { "group": "Verify", "profiles": ["core"], "summary": "Which sites a change reaches, and what depends on the file" },
+    "sfcc-verify-api": { "group": "Verify", "profiles": ["core"], "summary": "Does this API, hook, endpoint or attribute exist, and is it current" },
+    "sfcc-security-audit": { "group": "Audit", "profiles": ["sfra", "headless", "hybrid", "legacy"], "summary": "Where can this code base be attacked, with evidence" },
+    "sfcc-performance-audit": { "group": "Audit", "profiles": ["sfra", "headless", "hybrid", "legacy"], "summary": "What makes the storefront slow or unstable under load" },
+    "sfcc-health": { "group": "Audit", "profiles": ["sfra", "hybrid", "legacy"], "summary": "Technical debt, cartridge dependencies, configuration problems and what to refactor first" },
+    "sfcc-instance-safety": { "group": "Protect", "profiles": ["core"], "summary": "What may be run against an instance without asking" },
+    "sfcc-toolkit": { "group": "Protect", "profiles": ["core"], "summary": "Choose which of these skills are on, and set the gate rules" }
+  }
+}

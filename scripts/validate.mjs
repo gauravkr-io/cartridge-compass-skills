@@ -44,7 +44,7 @@ function checkStyle(file, text) {
     if (prose.includes(';')) errors.push(`${rel}:${n} semicolon in prose`);
     for (const m of line.replace(/`[^`]*`/g, '').matchAll(/\[[^\]]*\]\(([^)\s]+)\)/g)) {
       if (/^(https?:|#)/.test(m[1])) continue;
-      if (!fs.existsSync(path.resolve(path.dirname(file), m[1]))) errors.push(`${rel}:${n} broken link ${m[1]}`);
+      if (!fs.existsSync(path.resolve(path.dirname(file), m[1].split('#')[0]))) errors.push(`${rel}:${n} broken link ${m[1]}`);
     }
   }
 }
@@ -92,7 +92,7 @@ for (const name of names) {
   }
 }
 
-const required = ['README.md', 'SETUP.md', 'CHANGELOG.md', 'CONTRIBUTING.md', 'SECURITY.md', 'LICENSE.txt', 'templates/AGENTS.snippet.md', 'install.mjs', 'install.cjs', 'src/compass.mjs'];
+const required = ['README.md', 'SETUP.md', 'CHANGELOG.md', 'CONTRIBUTING.md', 'SECURITY.md', 'LICENSE.txt', 'templates/AGENTS.snippet.md', 'install.mjs', 'install.cjs', 'src/compass.mjs', 'skills.catalog.json'];
 const docs = fs.readdirSync(path.join(ROOT, 'docs')).filter((f) => f.endsWith('.md')).map((f) => `docs/${f}`);
 for (const f of [...required, ...docs]) {
   const full = path.join(ROOT, f);
@@ -103,6 +103,16 @@ for (const f of [...required, ...docs]) {
 const plugin = JSON.parse(read(path.join(ROOT, '.claude-plugin/plugin.json')));
 if (plugin.version !== version) errors.push(`.claude-plugin/plugin.json version ${plugin.version} differs from package.json ${version}`);
 if (!read(path.join(ROOT, 'CHANGELOG.md')).includes(`## ${version}`)) errors.push(`CHANGELOG.md has no entry for ${version}`);
+
+const catalog = JSON.parse(read(path.join(ROOT, 'skills.catalog.json')));
+const readme = read(path.join(ROOT, 'README.md'));
+for (const name of names) {
+  const entry = catalog.skills[name];
+  if (!entry) errors.push(`skills.catalog.json has no entry for ${name}`);
+  else if (!entry.profiles.length || entry.profiles.some((p) => !catalog.profiles[p])) errors.push(`skills.catalog.json: ${name} needs known profiles`);
+  if (!readme.includes(`| \`${name}\` |`)) errors.push(`README.md skill table has no row for ${name}`);
+}
+for (const name of Object.keys(catalog.skills)) if (!names.includes(name)) errors.push(`skills.catalog.json names unknown skill ${name}`);
 
 const triggers = JSON.parse(read(path.join(ROOT, 'evals/triggers.json')));
 for (const name of names) if (!triggers.some((t) => t.skill === name)) errors.push(`evals/triggers.json has no queries for ${name}`);

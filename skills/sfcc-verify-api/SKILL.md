@@ -4,7 +4,7 @@ description: Stop invented or outdated platform usage in Salesforce B2C Commerce
 license: Proprietary. LICENSE.txt has complete terms
 metadata:
   author: cartridge-compass
-  version: "2.0.0"
+  version: "3.0.0"
 ---
 
 # Verify before you write
@@ -74,3 +74,5 @@ Mark non-obvious claims so the reader can tell what kind they are:
 - `[unknown]` could not be established
 
 If the reason for a design is not in code, commit history or documentation, write "Reason unknown. Do not assume intent."
+
+If a skill named here is not installed, do that step yourself from its description and say so.

@@ -1,14 +1,15 @@
 # Checks in continuous integration
 
-Three read-only checks catch most SFCC problems before a pull request is merged. None of them needs credentials, an instance or the network once the tools are installed.
+Four read-only checks catch many SFCC problems before a pull request is merged. None of them needs credentials, an instance or the network once the tools are installed.
 
 | Check | Tool | Catches |
 |---|---|---|
 | Import XML is valid | `b2c validate` | Wrong element order, bad values, misspelled attributes in catalogs, price books, metadata and site archives |
 | Code is not obviously unsafe | `b2c security scan` (preview) | Open redirects, query injection, weak crypto, hardcoded credentials, POST routes without CSRF checks |
+| The change follows the platform rules | `compass.mjs gate pr` from this package | Lost middleware, edited base files, secrets, broken hook registrations. See [SENTINEL.md](SENTINEL.md) |
 | Which sites a change reaches | `compass.mjs impact` from this package | Shared cartridge edits that reach every brand, and files that are shadowed on a site |
 
-The first two are part of Salesforce's B2C CLI. The third is the script bundled with the `sfcc-blast-radius` skill. Nothing here deploys, activates or imports. Keep those steps in a separate, protected workflow.
+The first two are part of Salesforce's B2C CLI. The other two are the script bundled with `sfcc-sentinel` and `sfcc-blast-radius`. The gate lists your lint, test and build commands and does not run them, so keep those steps in the workflow. Nothing here deploys, activates or imports. Keep those steps in a separate, protected workflow.
 
 ## GitHub Actions example
 
@@ -40,6 +41,11 @@ jobs:
         if: always()
         with:
           sarif_file: security.sarif
+
+      - name: Gate for the pull request
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: node .claude/skills/sfcc-sentinel/scripts/compass.mjs gate pr --base "origin/$BASE_REF" --root .
 
       - name: Sites reached by this change
         env:

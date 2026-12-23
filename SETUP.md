@@ -13,7 +13,7 @@ Two Windows rules that avoid most problems: write `$HOME\...` instead of `~/...`
 | Node.js 18.17 or newer | Required for these skills | `node --version` |
 | Git | Required | `git --version` |
 | A coding agent that reads Agent Skills | Required | Claude Code, Cursor, GitHub Copilot or Codex |
-| Salesforce B2C CLI | Optional | `b2c --version`. The B2C Developer Tooling, which includes the `b2c` CLI and its MCP server (`b2c-dx-mcp`), needs Node.js 22.19 or newer. You can skip it. See step 8 |
+| Salesforce B2C CLI | Optional | `b2c --version`. The B2C Developer Tooling, which includes the `b2c` CLI and its MCP server (`b2c-dx-mcp`), needs Node.js 22.19 or newer. You can skip it. See step 8 and the [B2C CLI setup guide](docs/B2C-CLI-SETUP.md) |
 
 ## 2. Get the package (Required unless you use the npx option)
 
@@ -77,11 +77,33 @@ Install into **one** folder per project. Cursor and Copilot also read `.claude/s
 |---|---|
 | `--scope user` | Install for all your projects instead of this one |
 | `--dir <folder>` | Install into another project folder |
-| `--skills a,b` | Install only the named skills. `--list` shows the names |
+| `--all` | Install every skill, also ones that were turned off before |
+| `--profile <name>` | Install the set for one architecture: `core`, `sfra`, `headless`, `hybrid`, `legacy` or `all` |
+| `--enable a,b`, `--disable a,b` | Turn single skills on or off |
+| `--recommend` | Suggest a profile. Changes nothing |
+| `--status` | Show which skills are on, and why. Changes nothing |
+| `--skills a,b` | Install only the named skills this once, without saving the choice. `--list` shows the names |
 | `--agents-md` | Add a short always-on block to `AGENTS.md` (see step 7) |
 | `--uninstall` | Remove the skills this package installed |
 
-The installer copies skill folders and nothing else. It never overwrites or removes a skill folder that did not come from this package.
+The installer copies skill folders, and writes `compass.skills.json` only when you choose a profile or switch a skill. It never overwrites or removes a skill folder that did not come from this package.
+
+### Choose which skills to install (Optional)
+
+Every skill is installed by default, so you can skip this step. To keep only what the project needs, ask for a suggestion and apply it:
+
+```bash
+node ~/cartridge-compass-skills/install.cjs --recommend
+node ~/cartridge-compass-skills/install.cjs --agent claude --profile sfra
+```
+
+On Windows use `node "$HOME\cartridge-compass-skills\install.cjs"` in place of the path above. The choice is saved in `compass.skills.json`. To go back to all skills:
+
+```bash
+node ~/cartridge-compass-skills/install.cjs --agent claude --all
+```
+
+Details: [docs/CONFIGURATION.md](docs/CONFIGURATION.md).
 
 ### Claude Code plugin route (Optional)
 
@@ -112,7 +134,36 @@ Never commit the skills to a public repository. The license does not allow redis
 
 ## 6. Site cartridge paths (Optional, strongly recommended for multi-site projects)
 
-Without cartridge paths the skills list candidates and say that precedence is unknown. The script looks for paths in this order and never guesses:
+Without cartridge paths the skills list candidates and say that precedence is unknown. There are two ways to provide them. Choose one:
+
+| | Option A: official B2C CLI | Option B: manual setup |
+|---|---|---|
+| Choose it when | You have the B2C CLI configured, or can get a Client ID and Client Secret for it | You do not have the B2C CLI and do not plan to set it up |
+| Where the paths come from | The agent reads them from your Business Manager instance through the CLI | You write them into `compass.sites.json` once |
+| `compass.sites.json` | Not needed | Needed, unless your repositories contain `site.xml` files |
+| Keeping it current | Read again in each session | You update the file when a path changes |
+| Needs | Node.js 22.19 or newer, an Account Manager API client, access to the instance | Nothing beyond these skills |
+
+### Option A: with the official B2C CLI
+
+1. Install and configure the CLI. You need a Client ID and Client Secret from Account Manager, and the hostname, short code and tenant ID of your instance. The **[B2C CLI setup guide](docs/B2C-CLI-SETUP.md)** covers every step.
+2. In the start folder, check the connection:
+
+   ```bash
+   b2c sites list
+   ```
+
+3. After the skills are installed, ask your agent: "Orient yourself in this SFCC project. Get the cartridge paths with the B2C CLI."
+
+The agent reads the site IDs and cartridge paths from the instance with `b2c sites list` and `b2c sites cartridges list`. Both are read-only. You do not need to create or maintain `compass.sites.json`, so continue with step 7.
+
+Good to know: the paths are those of the instance in your `dw.json`. The script `compass.mjs` never contacts an instance, so when you run it by hand or on a build server it needs `--path`, or a file as in Option B.
+
+### Option B: manual setup, without the CLI
+
+Use this when the B2C CLI is not configured and you do not plan to configure it. The skills work the same once the paths are there.
+
+The script looks for paths in this order and never guesses:
 
 1. `--path a:b:c` on the command line
 2. `--sites <file>`
@@ -131,7 +182,7 @@ To add them by hand, create `compass.sites.json` in the start folder. Copy each 
 }
 ```
 
-`cartridgePath` may be a colon-separated string or an array. `businessManager` is optional. With the B2C CLI and a sandbox, `b2c sites cartridges list --site-id <id>` prints a path and is read-only.
+`cartridgePath` may be a colon-separated string or an array. `businessManager` is optional. Update the file when a cartridge path changes in Business Manager. You can move to Option A at any time.
 
 ## 7. Always-on guidance (Optional)
 
@@ -167,11 +218,13 @@ Check yours with `node --version`. If it is older than 22.19 and you want the B2
 
 **This step is optional.** If you do not want the B2C Developer Tooling, or cannot upgrade Node.js, skip it. Nothing else in this guide depends on it, and you can add it later.
 
-The skills work fully without it. With it, `sfcc-verify-api` checks APIs through `b2c docs` and import XML through `b2c validate`, `sfcc-what-runs` uses the preview `b2c project` commands for a deeper trace, and `sfcc-review` can run `b2c security scan`. These all run locally, need no credentials and change nothing.
+The skills work fully without it. With it, `sfcc-verify-api` checks APIs through `b2c docs` and import XML through `b2c validate`, `sfcc-what-runs` uses the preview `b2c project` commands for a deeper trace, and `sfcc-review` can run `b2c security scan`. These all run locally, need no credentials and change nothing. If you chose Option B in step 6, you can skip this step completely.
 
 ```bash
 npm install -g @salesforce/b2c-cli
 ```
+
+To connect it to your instance with a Client ID and Client Secret, follow the **[B2C CLI setup guide](docs/B2C-CLI-SETUP.md)**. With a connection, the agent can also read site cartridge paths for you (step 6, Option A).
 
 Keep `dw.json` out of version control. The skills never read it.
 

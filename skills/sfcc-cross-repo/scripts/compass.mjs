@@ -5,8 +5,9 @@
  * Answers questions that depend on the cartridge path of each site, for every
  * site at once and across several repositories. It never writes files, never
  * reads dw.json or other credential files, and never contacts an instance.
- * The only commands that run another program are "context authors" and
- * "context check --entry", which run read-only git commands.
+ * The only commands that run another program are "gate", "context authors" and
+ * "context check --entry", which run read-only git commands. "gate" never runs
+ * the project's own scripts. It lists them as not run.
  *
  * Node.js 18 or newer. No dependencies. Run with --help for usage.
  */
@@ -14,7 +15,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 
-const VERSION = '2.0.0';
+const VERSION = '3.0.0';
 const SKIP_DIRS = new Set(['node_modules', '.git', 'dist', 'build', 'coverage', '.next', '.cache', '.idea', '.vscode', '.turbo', 'out', '.react-router', '.claude', '.cursor', '.agents', '.github', '.sfcc-kit']);
 const NEVER_READ = /(^|\/)(dw\.json|\.env(\..*)?|.*\.(pem|key|p12|pfx|jks))$/;
 const MAX_FILES = 60000;
@@ -33,6 +34,9 @@ Commands
   resolve --file scripts/x.js  Which copy of a file (relative to cartridge/) wins, per site
   hooks [--point name]         Hook registrations in cartridge path order, per site
   impact <file>                Which sites a change to this file reaches, and what depends on it
+  gate <commit|push|pr>        Review a change before commit, push or pull request. Exits with 1 when blocked
+  audit [area]                 Rules over the whole code base. Areas: security, performance, quality
+  deps                         Cartridges that require each other by name, cycles, superModule without a base
   metadata --find <id>         Where an attribute, object type or preference ID is defined in metadata XML
   context <subcommand>         Optional shared team context: status, discover, list, find, authors, check (read-only)
 
@@ -42,6 +46,7 @@ Options
   --path <a:b:c>    Use this single cartridge path instead of site configuration
   --site <ids>      Limit to these site IDs, comma separated
   --export <id>     With "sites": print one site's path as a:b:c, for SFCC_CARTRIDGES
+  --base <ref>      With "gate push" and "gate pr": compare with this branch or commit
   --context <dir>   With "context": use this folder instead of compass.context.local.json
   --entry <file|->  With "context check": validate one proposed entry (- reads standard input)
   --ticket <id>     With "context authors": commits that mention this ticket
@@ -1194,7 +1199,7 @@ function runGit(repo, args) {
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'ignore'],
       timeout: 10000,
-      maxBuffer: 8 * 1024 * 1024,
+      maxBuffer: 64 * 1024 * 1024,
       env: { ...process.env, GIT_OPTIONAL_LOCKS: '0', GIT_TERMINAL_PROMPT: '0' },
     });
   } catch {
@@ -1214,7 +1219,7 @@ function sameDeveloper(a, b) {
 
 const splitDevelopers = (value) => value.split(/,|&|\+|\band\b/i).map((n) => n.trim()).filter(Boolean);
 
-function historyRepos(roots, extraDir) {
+function historyRepos(roots, extraDir, limit = 12) {
   const repos = new Set();
   const add = (dir) => {
     const root = gitRootOf(dir);
@@ -1231,7 +1236,7 @@ function historyRepos(roots, extraDir) {
     for (const e of entries) if (e.isDirectory() && !SKIP_DIRS.has(e.name) && fs.existsSync(path.join(root, e.name, '.git'))) repos.add(path.join(root, e.name));
   }
   if (extraDir) add(extraDir);
-  return [...repos].slice(0, 12);
+  return [...repos].slice(0, limit);
 }
 
 /** Who committed, per repository, for a ticket and/or paths. Reads history only. Names only, never email addresses. */
@@ -1316,6 +1321,717 @@ function printRoute(groups, total, title, hasSites) {
 function print(lines, opts, data) {
   if (opts.json) console.log(JSON.stringify(data, null, 2));
   else console.log([...lines, BLIND_SPOTS].join('\n'));
+}
+
+// ---------- code rules, shared by "gate" and "audit" ----------
+
+const MAX_LINE = 5000;
+const MAX_CALL = 20000;
+const SEVERITIES = ['critical', 'high', 'medium', 'low'];
+const AREAS = ['security', 'performance', 'quality'];
+const DOCS = 'https://developer.salesforce.com/docs/commerce/';
+const TOOLING_RULES = 'https://github.com/SalesforceCommerceCloud/b2c-developer-tooling/blob/main/docs/guide/security-rules.md';
+const KB_CODE = 'https://help.salesforce.com/s/articleView?id=000391851&type=1';
+const KB_SERVICES = 'https://help.salesforce.com/s/articleView?id=000391847&type=1';
+const KB_TIMEOUT = 'https://help.salesforce.com/s/articleView?id=000396029&type=1';
+
+/** Every rule: area, severity, message, fix and, for platform claims, the official source. */
+const RULES = {
+  'credential-file': ['security', 'critical', 'A credential file is part of the change.', 'Remove it from the commit, add it to .gitignore and rotate what it contains.'],
+  'secret-value': ['security', 'critical', 'Looks like a real credential.', 'Remove it, rotate it, and read it from a service credential or an environment variable.', `${TOOLING_RULES}#hardcoded-credentials`],
+  'secret-literal': ['security', 'high', 'A literal is assigned to a name that says it is a secret.', 'Read it from a service credential or an environment variable. Rotate it if it is real.', `${TOOLING_RULES}#hardcoded-credentials`],
+  'browser-secret': ['security', 'high', 'A secret is read in code that is also sent to the browser.', 'Use the secret only on the server, for example in app/ssr.js.', `${DOCS}commerce-api/guide/slas-best-practices.html`],
+  'csrf-appended': ['security', 'high', 'A security check is added with server.append, so it runs after the original handler.', 'Use server.prepend, or repeat the check in server.replace.', `${TOOLING_RULES}#sfra-post-without-csrf`],
+  'post-without-csrf': ['security', 'high', 'An SFRA POST route has no CSRF check.', 'Add csrfProtection.validateAjaxRequest or validateRequest. Server-to-server callbacks need their own verification instead.', `${TOOLING_RULES}#sfra-post-without-csrf`],
+  'replace-drops-middleware': ['security', 'high', 'server.replace drops protection the replaced route had.', 'Repeat the listed middleware in the new chain.', `${TOOLING_RULES}#sfra-replace-drops-middleware`],
+  'protection-removed': ['security', 'high', 'The change removes a security check from a route.', 'Put the check back, or confirm that the route no longer needs it.', `${TOOLING_RULES}#sfra-replace-drops-middleware`],
+  'dynamic-code': ['security', 'high', 'Code is built from a string at runtime.', 'Replace eval or new Function with a map of known functions.', `${TOOLING_RULES}#dynamic-code`],
+  'query-concat': ['security', 'high', 'A query string is built by concatenation.', 'Use {0} placeholders and pass the values as arguments.', `${TOOLING_RULES}#object-query-injection`],
+  'open-redirect': ['security', 'medium', 'The redirect target comes straight from the request.', 'Redirect only to targets from an allowlist.', `${TOOLING_RULES}#open-redirect`],
+  'unescaped-output': ['security', 'medium', 'isprint encoding is switched off.', 'Keep it only when the value can never contain shopper input. Otherwise use an encoding context.', `${DOCS}b2c-commerce/guide/b2c-isprint.html`],
+  'raw-html': ['security', 'medium', 'dangerouslySetInnerHTML renders markup without escaping.', 'Confirm the markup comes from a trusted source, or sanitize it.'],
+  'pii-in-logs': ['security', 'medium', 'A log call appears to include personal or payment data.', 'Log an identifier such as the customer number.', `${TOOLING_RULES}#pii-in-logs`],
+  'conflict-marker': ['quality', 'critical', 'Unresolved merge conflict marker.', 'Resolve the conflict.'],
+  'invalid-json': ['quality', 'high', 'The file is not valid JSON.', 'Fix the syntax. The platform or build cannot read it.'],
+  'debugger': ['quality', 'high', 'A debugger statement was left in.', 'Remove it.'],
+  'focused-test': ['quality', 'high', 'A focused test (.only) stops every other test in the file from running.', 'Remove .only.'],
+  'base-edited': ['quality', 'high', 'A file of the SFRA base or the modules folder was edited.', 'Overlay it from your own cartridge.', `${DOCS}sfra/guide/b2c-sfra-features-and-comps.html`],
+  'extend-missing': ['quality', 'high', 'The controller appends, prepends or replaces a route and never calls server.extend.', 'Call server.extend(module.superModule) before changing routes.', `${DOCS}sfra/guide/b2c-customizing-sfra.html`],
+  'next-missing': ['quality', 'high', 'A route handler never calls next(), so SFRA does not finish the route and sends an empty response.', 'Call next() at the end of every path through the handler.', `${DOCS}sfra/guide/b2c-sfra-features-and-comps.html`],
+  'hides-routes': ['quality', 'high', 'The controller does not extend, so every route of the lower copy disappears.', 'Extend module.superModule, unless hiding the lower controller is intended.', `${DOCS}sfra/guide/b2c-sfra-features-and-comps.html`],
+  'es-module': ['quality', 'high', 'Server scripts are CommonJS modules. import and export do not work there.', 'Use require and module.exports.', `${DOCS}b2c-commerce/guide/b2c-working-with-scripts.html`],
+  'hook-script-missing': ['quality', 'high', 'hooks.json registers a script that does not exist.', 'Fix the path. It is relative to hooks.json.', `${DOCS}commerce-api/guide/extensibility_via_hooks.html`],
+  'custom-api-incomplete': ['quality', 'high', 'A custom API needs schema.yaml, api.json and an implementation script.', 'Add the missing part. The endpoint is not registered without it.', `${DOCS}commerce-api/guide/custom-apis.html`],
+  'duplicate-cache-id': ['quality', 'high', 'Two cartridges define the same custom cache ID, so the platform does not enable the cache.', 'Give each cache an ID that is unique in the code version.', `${DOCS}b2c-commerce/guide/b2c-custom-caches.html`],
+  'deprecated-service-registry': ['quality', 'medium', 'dw.svc.ServiceRegistry is deprecated.', 'Use dw.svc.LocalServiceRegistry.', KB_SERVICES],
+  'ocapi-usage': ['quality', 'medium', 'Calls OCAPI, which is deprecated since April 2026.', 'Use the SCAPI equivalent for new work, or record why OCAPI is needed.', `${DOCS}commerce-api/guide/why-use-scapi.html`],
+  'hardcoded-host': ['quality', 'medium', 'An instance or API host is hardcoded.', 'Read it from configuration or a service credential.'],
+  'site-id-check': ['quality', 'medium', 'Code compares the current site ID with a literal.', 'Use a site preference or a site cartridge.'],
+  'generated-edited': ['quality', 'medium', 'Compiled output under cartridge/static changed and its source did not.', 'Change the source under cartridge/client and rebuild.'],
+  'block-scoped': ['quality', 'low', 'let or const in server-side script.', 'Salesforce recommends var in server-side script, because the engine does not handle block scope reliably. Follow the project if it decided otherwise.', KB_CODE],
+  'console-log': ['quality', 'low', 'console.log was left in storefront code.', 'Remove it or use the project logger.'],
+  'catalog-scan': ['performance', 'high', 'Iterates over the whole catalog in request code.', 'Move it to a job, or use product search with a limit.', KB_CODE],
+  'service-on-hot-page': ['performance', 'medium', 'Uses a web service on a heavily visited page.', 'Import the data ahead of time, cache it, or load it after the page.', KB_SERVICES],
+  'remote-call-in-transaction': ['performance', 'high', 'A remote call runs inside a database transaction and holds it open.', 'Call the service first, then open the transaction to store the result.', KB_TIMEOUT],
+  'no-timeout': ['performance', 'medium', 'An HTTP, FTP or SFTP client is used without setTimeout.', 'Use the service framework with a timeout, or call setTimeout.', KB_TIMEOUT],
+  'remote-include-in-loop': ['performance', 'medium', 'A remote include runs inside a loop. Each one is a separate request.', 'Keep the include cacheable without unique parameters such as a position, and limit the number of items.', `${DOCS}commerce-solutions/guide/caching-strategies-sk.html`],
+  'iterator-not-closed': ['performance', 'medium', 'A SeekableIterator is opened and close() is never called in this file.', 'Call close() in a finally block unless the iterator is always read to the end.', `${DOCS}b2c-commerce/references/b2c-script-api/dw.util.SeekableIterator.html`],
+  'product-lookup-in-template': ['performance', 'medium', 'A template looks up products through ProductMgr.', 'Prepare the data in a model, outside the template.', KB_CODE],
+  'transactional-step': ['performance', 'medium', 'The job step runs as one, potentially very large, transaction.', 'Set transactional to false and commit in small transactions.', `${DOCS}b2c-commerce/guide/b2c-custom-job-steps.html`],
+  'iscache-tag': ['performance', 'low', 'The iscache tag sets caching for the whole response from inside a template.', 'Set it in the controller with response.setExpires or the SFRA cache middleware.', `${DOCS}commerce-solutions/guide/caching-strategies-sk.html`],
+};
+
+const ITERATOR_CALL = /\b(?:querySystemObjects|queryCustomObjects|queryOrders|searchOrders|queryProfiles|searchProfiles|queryAllSiteProducts|queryAllSiteProductsSorted|queryProductsInCatalog|queryProductsInCatalogSorted)\s*\(/;
+
+/** Rules that look at one line. Each entry: rule, kinds of file it applies to, pattern. */
+const LINE_RULES = [
+  ['debugger', ['server', 'client', 'headless', 'isml'], /^\s*debugger\s*;?\s*$/],
+  ['focused-test', ['test'], /\b(?:describe|it|test|context)\.only\s*\(/],
+  ['dynamic-code', ['server'], /(?:^|[^\w.])eval\s*\(|\bnew\s+Function\s*\(/],
+  ['open-redirect', ['server'], /\bres(?:ponse)?\.redirect\(\s*(?:req\.(?:querystring|form)|request\.httpParameterMap)\b/],
+  // SFRA encodes the values inside "attributes" of a form field, and a Page Designer region renders markup.
+  ['unescaped-output', ['isml'], /<isprint\b(?![^>]*(?:\.attributes\s*\}|\bregions\b[^>]*\.render\(\)\s*\}))[^>]*\bencoding\s*=\s*["']off["']/i],
+  ['raw-html', ['headless'], /\bdangerouslySetInnerHTML\b/],
+  ['pii-in-logs', ['server'], /\b(?:Logger|logger|log|LOGGER)\.(?:debug|info|warn|error|fatal)\([^;]*\.(?:email|phone\w*|creditCard\w*|password|firstName|lastName|birthday|address1)\b/],
+  ['es-module', ['server'], /^\s*(?:import\s+[\w{*][^;]*\bfrom\s*['"]|export\s+(?:default|const|let|var|function|class)\b)/],
+  ['deprecated-service-registry', ['server'], /dw[./]svc[./]ServiceRegistry\b/],
+  ['ocapi-usage', ['server', 'client', 'headless', 'isml'], /\/dw\/(?:shop|data)\/v\d/],
+  ['hardcoded-host', ['server', 'client', 'headless', 'isml'], /https?:\/\/[\w.-]+\.(?:demandware\.net|commercecloud\.salesforce\.com)/],
+  ['site-id-check', ['server', 'isml'], /\bSite\.(?:current|getCurrent\(\))\.(?:ID|getID\(\))\s*={2,3}\s*['"]/],
+  ['console-log', ['client', 'headless'], /\bconsole\.log\s*\(/],
+  ['product-lookup-in-template', ['isml'], /\bProductMgr\.getProduct\s*\(/],
+  ['iscache-tag', ['isml'], /<iscache\b/i],
+  ['transactional-step', ['steptypes'], /"transactional"\s*:\s*"?true\b/],
+];
+/** Text joined with a value. Two literals joined to break a long line are fine. */
+const STRING_BUILT = /['"]\s*\+\s*[^\s'"]|[\w)\]]\s*\+\s*['"]|`[^`]*\$\{/;
+const SECRET_LITERAL = /(?:password|passwd|secret|api[_-]?key|access[_-]?token|private[_-]?key)['"]?\s*[:=]\s*(['"])(?=[^'"]*\d)[^'"\s]{8,}\1/i;
+const BROWSER_SECRET = /\bprocess\.env\.\w*SECRET\w*/;
+const HOT_CONTROLLER = /(^|\/)controllers\/(Home|Product|Search|Tile)\.js$/;
+
+function kindOf(rel, headlessDirs) {
+  if (/(^|\/)(tests?|__tests__|__mocks__|e2e|mocks?|fixtures|jest)\//.test(rel) || /\.(test|spec|stories|mock)\.[cm]?[jt]sx?$|(^|[-_/])mock(s|-data)?\.[cm]?[jt]sx?$|(^|\/)jest[\w.-]*\.[cm]?js$/.test(rel)) return 'test';
+  if (/(^|\/)cartridge\/static\//.test(rel)) return 'generated';
+  if (/(^|\/)steptypes\.json$/.test(rel)) return 'steptypes';
+  if (/(^|\/)cartridge\/client\/.+\.(js|jsx|ts|tsx)$/.test(rel)) return 'client';
+  if (/(^|\/)cartridge\/.+\.(js|ds)$/.test(rel)) return 'server';
+  if (/\.isml$/.test(rel)) return 'isml';
+  if (/\.json$/.test(rel)) return 'json';
+  if (/\.xml$/.test(rel)) return 'xml';
+  if (/(^|\/)(scripts|bin)\/|\.config\.[cm]?[jt]s$/.test(rel)) return 'other';
+  if (/\.[cm]?[jt]sx?$/.test(rel) && headlessDirs.some((d) => !d || rel.startsWith(`${d}/`))) return 'headless';
+  return 'other';
+}
+
+/** The text between a call's opening bracket and its closing one. Skips strings, so a bracket in text is not counted. */
+function callText(src, open) {
+  let depth = 0;
+  let quote = '';
+  const limit = Math.min(src.length, open + MAX_CALL);
+  for (let i = open; i < limit; i++) {
+    const ch = src[i];
+    if (quote) {
+      if (ch === '\\') i++;
+      else if (ch === quote || (ch === '\n' && quote !== '`')) quote = '';
+    } else if (ch === '"' || ch === "'" || ch === '`') quote = ch;
+    else if (ch === '/' && src[i + 1] === '/') {
+      const end = src.indexOf('\n', i);
+      if (end < 0) break;
+      i = end;
+    } else if (ch === '(') depth++;
+    else if (ch === ')' && --depth === 0) return src.slice(open + 1, i);
+  }
+  return src.slice(open + 1, limit);
+}
+
+/** SFRA route registrations with the middleware listed before the handler. */
+function routesOf(src) {
+  return [...src.matchAll(/\bserver\.(get|post|use|append|prepend|replace)\(\s*['"]([\w$]+)['"]/g)].map((m) => {
+    const text = callText(src, m.index + m[0].indexOf('('));
+    const handler = text.search(/\bfunction\b|=>/);
+    return { verb: m[1], action: m[2], line: lineOf(src, m.index), text, middleware: handler < 0 ? text : text.slice(0, handler) };
+  });
+}
+
+/** Only an inline handler can be judged. Any mention of next counts, for example when it is passed on. A handler that writes the response itself does not need it. */
+const neverCallsNext = (route) => route.text !== route.middleware && !/\bresponse\.(?:writer|getWriter)\b/.test(route.text) && !/\bnext\b/.test(route.text.slice(route.middleware.length).replace(/^[^{]*\)\s*(?:=>)?\s*\{/, ''));
+
+const PROTECTION = [
+  ['CSRF check', /\bcsrf\w*\.validate\w*/i],
+  ['login check', /\bvalidateLoggedIn\w*/],
+  ['HTTPS check', /\bserver\.middleware\.https\b/],
+];
+
+function protectionOf(route) {
+  const found = PROTECTION.filter(([, rx]) => rx.test(route.middleware)).map(([label]) => label);
+  for (const method of ['get', 'post']) if (route.verb === method || new RegExp(`server\\.middleware\\.${method}\\b`).test(route.middleware)) found.push(`${method.toUpperCase()} restriction`);
+  return found;
+}
+
+/** Lower copies of a controller: per configured site path, or the SFRA base when no path is known. */
+function lowerControllers(ctx, owner, rel) {
+  const lower = new Set();
+  for (const s of ctx.sites.sites) {
+    const at = s.cartridgePath.indexOf(owner.name);
+    if (at >= 0) s.cartridgePath.slice(at + 1).forEach((n) => ctx.byName.get(n)?.files.has(rel) && lower.add(n));
+  }
+  if (!ctx.sites.sites.length && owner.name !== 'app_storefront_base' && ctx.byName.get('app_storefront_base')?.files.has(rel)) lower.add('app_storefront_base');
+  return [...lower].map((n) => ctx.byName.get(n));
+}
+
+function controllerFindings(ctx, file, src, add, before) {
+  if (!/require\(\s*['"]server['"]\s*\)/.test(src)) return;
+  const routes = routesOf(src);
+  const extendsBase = /server\.extend\(/.test(src);
+  const owner = ctx.cartridges.find((c) => file.abs.startsWith(c.dir + path.sep));
+  const rel = owner && toPosix(path.relative(path.join(owner.dir, 'cartridge'), file.abs));
+  const lower = owner ? lowerControllers(ctx, owner, rel) : [];
+  const change = routes.find((r) => ['append', 'prepend', 'replace'].includes(r.verb));
+  if (change && !extendsBase) add('extend-missing', change.line);
+  if (!change && !extendsBase && lower.length) add('hides-routes', 1, `Lower copies: ${lower.map((c) => c.name).join(', ')}.`);
+  const lowerRoutes = lower.flatMap((c) => routesOf(readText(c.files.get(rel))).map((r) => ({ ...r, cartridge: c.name })));
+  const oldRoutes = before ? routesOf(before) : [];
+  for (const r of routes) {
+    // Deleted lines are not in the new file, so the route is compared with its previous version.
+    const old = oldRoutes.find((o) => o.action === r.action && o.verb === r.verb);
+    const gone = old ? protectionOf(old).filter((p) => !protectionOf(r).includes(p)) : [];
+    if (gone.length) add('protection-removed', r.line, `Route ${r.action} had: ${gone.join(', ')}.`, true);
+    if (neverCallsNext(r)) add('next-missing', r.line, `Route ${r.action}.`, Boolean(old) && !neverCallsNext(old));
+    if (r.verb === 'append' && /validate(?:Ajax)?Request|validateLoggedIn/.test(r.middleware)) add('csrf-appended', r.line, `Route ${r.action}.`);
+    // generateToken only creates a token for the page. It checks nothing.
+    if (r.verb === 'post' && !/csrf/i.test(r.text.replace(/\bcsrf\w*\.generateToken\b/gi, '')) && !/requestBodyAsString|req\.body\b/.test(r.text)) add('post-without-csrf', r.line, `Route ${r.action}.`);
+    if (r.verb === 'replace') {
+      const base = lowerRoutes.find((b) => b.action === r.action && ['get', 'post', 'use', 'replace'].includes(b.verb));
+      const missing = base ? protectionOf(base).filter((p) => !protectionOf(r).includes(p)) : [];
+      if (missing.length) add('replace-drops-middleware', r.line, `Route ${r.action} in ${base.cartridge} had: ${missing.join(', ')}.`);
+    }
+  }
+}
+
+function serverFindings(file, src, lines, add) {
+  // Report once per file, and stay quiet in a change when the file already uses let or const.
+  const scoped = src.split(/\r?\n/).flatMap((text, i) => (/^\s*(?:let|const)\s+[\w{[]/.test(text) ? [i + 1] : []));
+  if (scoped.length && (!lines || scoped.every((n) => lines.has(n)))) add('block-scoped', scoped[0], `${scoped.length} in this file.`);
+  for (const m of src.matchAll(/\bTransaction\.wrap\s*\(/g)) {
+    const text = callText(src, m.index + m[0].length - 1);
+    const call = text.search(/\b\w*(?:service|svc)\w*(?:\(\))?\.call\s*\(/i);
+    if (call >= 0) add('remote-call-in-transaction', lineOf(src, m.index + m[0].length + call));
+  }
+  for (const m of src.matchAll(/\b(?:query|search)(?:SystemObjects?|CustomObjects?|Orders?|Profiles?)\s*\(/g)) {
+    const args = callText(src, m.index + m[0].length - 1);
+    // shortcut: a query built in a variable is followed one step, within the 5,000 characters before the call. "b2c security scan" follows it further.
+    const before = src.slice(Math.max(0, m.index - MAX_LINE), m.index);
+    const names = [...args.matchAll(/(?:^|,)\s*([A-Za-z_$][\w$]*)\s*(?=,|$)/g)].map((a) => a[1]);
+    const built = names.length > 0 && names.some((name) => {
+      const last = [...before.matchAll(/\b(?:var|let|const)\s+([\w$]+)\s*=([^;]*)/g)].filter((d) => d[1] === name).pop();
+      return Boolean(last) && STRING_BUILT.test(last[2]);
+    });
+    if (built || STRING_BUILT.test(args)) add('query-concat', lineOf(src, m.index));
+  }
+  const client = src.match(/dw[./]net[./](?:HTTPClient|FTPClient|SFTPClient)\b/);
+  if (client && /\bnew\s+(?:[\w.]+\.)?(?:HTTPClient|FTPClient|SFTPClient)\b/.test(src) && !/setTimeout\s*\(|\.timeout\s*=/.test(src)) add('no-timeout', lineOf(src, client.index));
+  const query = src.match(ITERATOR_CALL);
+  if (query && !/\.close\s*\(|\.asList\s*\(/.test(src)) add('iterator-not-closed', lineOf(src, query.index));
+  const scanAll = src.match(/\bqueryAllSiteProducts(?:Sorted)?\s*\(/);
+  if (scanAll && /(^|\/)(controllers|models|rest-apis|hooks|middleware)\//.test(file.rel)) add('catalog-scan', lineOf(src, scanAll.index));
+  const service = HOT_CONTROLLER.test(file.rel) && src.match(/LocalServiceRegistry|\b\w*[sS]ervice\w*(?:\(\))?\.call\s*\(/);
+  if (service) add('service-on-hot-page', lineOf(src, service.index));
+}
+
+function ismlFindings(src, add) {
+  let depth = 0;
+  for (const m of src.matchAll(/<isloop\b|<\/isloop>|<isinclude\b[^>]{0,2000}\burl\s*=/gi)) {
+    if (/^<isloop/i.test(m[0])) depth++;
+    else if (m[0].startsWith('</')) depth = Math.max(0, depth - 1);
+    else if (depth) add('remote-include-in-loop', lineOf(src, m.index));
+  }
+}
+
+/**
+ * Applies the rules to one file. "lines" is the set of line numbers to report on, or null for
+ * the whole file, so a gate reports only what the change adds.
+ */
+function scanFile(ctx, file, original, lines, before = '') {
+  const findings = [];
+  const rows = original.split(/\r?\n/);
+  // Compiled or generated code. Patterns take minutes on such lines, so they are left out and reported.
+  const long = rows.flatMap((text, i) => (text.length > MAX_LINE && (!lines || lines.has(i + 1)) ? [i + 1] : []));
+  if (long.length) ctx.longLines.push(`${file.rel}:${long[0]}`);
+  rows.forEach((text, i) => {
+    if (text.length > MAX_LINE) rows[i] = '';
+  });
+  const src = rows.join('\n');
+  const kind = kindOf(file.rel, ctx.headlessDirs);
+  const add = (rule, line, detail = '', always = false) => {
+    if (lines && !always && !lines.has(line) && !(line === 1 && ['invalid-json', 'hides-routes'].includes(rule))) return;
+    if ([rows[line - 1], rows[line - 2]].some((t) => t && t.includes('compass-ignore') && t.includes(rule))) return void ctx.suppressed.push({ rule, file: file.rel, line, by: 'comment' });
+    findings.push({ rule, file: file.rel, line, detail });
+  };
+  if (kind === 'generated') return findings;
+  rows.forEach((text, i) => {
+    if (lines && !lines.has(i + 1)) return;
+    if (/^(<{7}|>{7}) /.test(text)) add('conflict-marker', i + 1);
+    // The last two shared patterns are too broad for source code, so a quoted literal is required instead.
+    const known = SECRET_PATTERNS.slice(0, -2).find(([rx]) => rx.test(text));
+    if (known && kind !== 'test') add('secret-value', i + 1, `Pattern: ${known[1]}.`);
+    else if (SECRET_LITERAL.test(text) && kind !== 'test') add('secret-literal', i + 1);
+    if (/^\s*(\/\/|\*|\/\*)/.test(text)) return;
+    for (const [rule, kinds, rx] of LINE_RULES) {
+      if (!kinds.includes(kind) || !rx.test(text)) continue;
+      if (rule === 'hardcoded-host' && /(^|\/)config\//.test(file.rel)) continue;
+      add(rule, i + 1);
+    }
+    if (kind === 'headless' && BROWSER_SECRET.test(text) && !/(^|\/)(ssr|server)\b|(^|\/)config\/|\.server\./.test(file.rel)) add('browser-secret', i + 1);
+  });
+  if (/(^|\/)(hooks|steptypes|caches|api|package)\.json$/.test(file.rel)) {
+    try {
+      JSON.parse(original.replace(/^\uFEFF/, ''));
+    } catch {
+      add('invalid-json', 1);
+    }
+  }
+  if (kind === 'server') {
+    serverFindings(file, src, lines, add);
+    if (/(^|\/)controllers\/[^/]+\.js$/.test(file.rel)) controllerFindings(ctx, file, src, add, before);
+  }
+  if (kind === 'isml') ismlFindings(src, add);
+  return findings;
+}
+
+/** Problems in how a cartridge is wired: hooks, custom APIs and caches. */
+function wiringFindings(ctx, state) {
+  const findings = [];
+  const rootRel = (c, rel) => ctx.relOf(path.join(c.root, rel));
+  for (const h of collectHooks(state)) {
+    const c = state.cartridges.find((x) => x.name === h.cartridge);
+    if (!h.scriptFile) findings.push({ rule: 'hook-script-missing', file: rootRel(c, h.registeredIn), line: 0, detail: `${h.point} points at ${h.script || 'nothing'}.` });
+  }
+  const caches = new Map();
+  for (const c of state.cartridges) {
+    const apis = uniq([...c.files.keys()].map((r) => r.match(/^rest-apis\/([^/]+)\//)?.[1]).filter(Boolean));
+    for (const api of apis) {
+      const has = (rx) => [...c.files.keys()].some((r) => r.startsWith(`rest-apis/${api}/`) && rx.test(r));
+      const missing = [['an OpenAPI schema', /\.ya?ml$/], ['api.json', /\/api\.json$/], ['an implementation script', /\.js$/]].filter(([, rx]) => !has(rx)).map(([label]) => label);
+      if (missing.length) findings.push({ rule: 'custom-api-incomplete', file: ctx.relOf(path.join(c.dir, 'cartridge/rest-apis', api)), line: 0, detail: `Missing: ${missing.join(', ')}.` });
+    }
+    const pkg = readJson(path.join(c.dir, 'package.json'));
+    const defs = pkg && typeof pkg.caches === 'string' && readJson(path.resolve(c.dir, pkg.caches));
+    for (const d of (defs && Array.isArray(defs.caches) && defs.caches) || []) {
+      if (!d || !d.id) continue;
+      if (caches.has(d.id)) findings.push({ rule: 'duplicate-cache-id', file: ctx.relOf(path.resolve(c.dir, pkg.caches)), line: 0, detail: `${d.id} is also defined in ${caches.get(d.id)}.` });
+      else caches.set(d.id, c.name);
+    }
+  }
+  return findings;
+}
+
+function ruleContext(state, sites, byName, base) {
+  const relOf = (abs) => toPosix(path.relative(base, abs));
+  const headlessDirs = state.packages.filter((p) => {
+    const pkg = readJson(p.file);
+    return pkg && Object.keys({ ...pkg.dependencies, ...pkg.devDependencies }).some((n) => /^@salesforce\/(pwa-kit-|storefront-next-)/.test(n));
+  }).map((p) => relOf(path.dirname(p.file))).filter((d) => !d.startsWith('..'));
+  return { cartridges: state.cartridges, sites, byName, relOf, headlessDirs, suppressed: [], longLines: [] };
+}
+
+function describeFinding(f) {
+  const [area, severity, message, fix, source] = RULES[f.rule];
+  return { ...f, area, severity, message, fix, source: source || null };
+}
+
+const bySeverity = (a, b) => SEVERITIES.indexOf(a.severity) - SEVERITIES.indexOf(b.severity) || a.rule.localeCompare(b.rule) || a.file.localeCompare(b.file) || a.line - b.line;
+
+function printFindings(findings, max) {
+  const out = [];
+  for (const severity of SEVERITIES) {
+    const group = findings.filter((f) => f.severity === severity);
+    if (!group.length) continue;
+    out.push(`## ${severity} (${group.length})`);
+    for (const rule of uniq(group.map((f) => f.rule))) {
+      const hits = group.filter((f) => f.rule === rule);
+      out.push(`- [${rule}] ${hits[0].message} Fix: ${hits[0].fix}`);
+      for (const h of hits.slice(0, max)) out.push(`    ${h.file}${h.line ? `:${h.line}` : ''}${h.detail ? `  ${h.detail}` : ''}`);
+      if (hits.length > max) out.push(`    ${hits.length - max} more. Use --max or --json.`);
+      if (hits[0].source) out.push(`    Source: ${hits[0].source}`);
+    }
+    out.push('');
+  }
+  return out;
+}
+
+// ---------- gate: review of a change before commit, push or pull request ----------
+
+const TOOLKIT_CONFIG = 'compass.skills.json';
+const STAGES = ['commit', 'push', 'pr'];
+const EMPTY_TREE = '4b825dc642cb6eb9a060e54bf8d69288fbee4904';
+const SAMPLE_ENV = /(^|\/)\.env\.(example|sample|template|dist)$/;
+
+function loadGateConfig(roots) {
+  const config = { commit: true, push: true, pr: true, failOn: 'high', ignoreRules: [], ignorePaths: [], file: null };
+  const file = roots.map((r) => path.join(r, TOOLKIT_CONFIG)).find((f) => fs.existsSync(f));
+  if (!file) return config;
+  const data = readJson(file);
+  if (!data || typeof data !== 'object' || Array.isArray(data)) fail(`${TOOLKIT_CONFIG} is not valid JSON. Fix it, because the gate settings cannot be read.`);
+  const gate = data.gate === undefined ? {} : data.gate;
+  if (!gate || typeof gate !== 'object' || Array.isArray(gate)) fail(`"gate" in ${TOOLKIT_CONFIG} must be an object.`);
+  for (const [key, value] of Object.entries(gate)) {
+    if (STAGES.includes(key) ? typeof value !== 'boolean' : key === 'failOn' ? !SEVERITIES.includes(value) : !(['ignoreRules', 'ignorePaths'].includes(key) && Array.isArray(value) && value.every((v) => typeof v === 'string'))) {
+      fail(`"gate.${key}" in ${TOOLKIT_CONFIG} is not a known setting or has a wrong value.`);
+    }
+  }
+  const unknown = (gate.ignoreRules || []).filter((r) => !RULES[r]);
+  if (unknown.length) fail(`"gate.ignoreRules" in ${TOOLKIT_CONFIG} names unknown rules: ${unknown.join(', ')}.`);
+  return { ...config, ...gate, file: toPosix(file) };
+}
+
+/** What the stage compares. Never guesses silently: the description is printed with the result. */
+function changeRange(repo, stage, base) {
+  const ref = (name) => (runGit(repo, ['rev-parse', '--verify', '--quiet', `${name}^{commit}`]) || '').trim();
+  const head = ref('HEAD');
+  if (stage === 'commit') {
+    const staged = runGit(repo, ['diff', '--cached', '--name-only']);
+    if (staged === null) fail(`cannot read the staged changes in ${repo}.`);
+    if (staged.trim()) return { args: ['--cached'], source: 'index', label: 'staged changes' };
+    return { args: [head || EMPTY_TREE], source: 'worktree', label: 'nothing is staged, so all uncommitted changes' };
+  }
+  if (!head) return null;
+  let from = base;
+  if (from && (from.startsWith('-') || !ref(from))) fail(`--base ${from} is not a commit in ${path.basename(repo)}.`);
+  if (!from && stage === 'push') from = ['@{upstream}'].find(ref);
+  if (!from) {
+    const remoteHead = (runGit(repo, ['symbolic-ref', '--quiet', '--short', 'refs/remotes/origin/HEAD']) || '').trim();
+    from = [remoteHead, 'origin/main', 'origin/master', 'origin/develop', 'main', 'master', 'develop'].filter(Boolean).find(ref);
+  }
+  if (!from) fail(`cannot tell what to compare with in ${path.basename(repo)}. Pass --base <branch or commit>.`);
+  const mergeBase = (runGit(repo, ['merge-base', from, 'HEAD']) || '').trim();
+  if (!mergeBase) fail(`${from} and HEAD have no common commit in ${path.basename(repo)}. A shallow clone needs more history.`);
+  return { args: [mergeBase, head], source: 'HEAD', label: `commits since ${from}`, mergeBase };
+}
+
+/** Changed files with added and removed lines. Credential files are listed by name and never opened. */
+function readChange(repo, range) {
+  const list = runGit(repo, ['diff', '--no-renames', '--name-status', '-z', ...range.args]);
+  if (list === null) fail(`cannot read the change in ${repo}.`);
+  const parts = list.split('\0');
+  const files = new Map();
+  for (let i = 0; i + 1 < parts.length; i += 2) files.set(parts[i + 1], { rel: parts[i + 1], status: parts[i][0], added: new Map(), removed: [] });
+  if (range.source === 'worktree') {
+    const untracked = runGit(repo, ['ls-files', '--others', '--exclude-standard', '-z']);
+    if (untracked === null) fail(`cannot list untracked files in ${repo}.`);
+    for (const rel of untracked.split('\0').filter(Boolean)) files.set(rel, { rel, status: 'A', added: null, removed: [] });
+  }
+  const readable = [...files.values()].filter((f) => f.added && !NEVER_READ.test(f.rel) && !/(^|\/)cartridge\/static\/|(^|\/)(package-lock\.json|yarn\.lock|pnpm-lock\.yaml)$/.test(f.rel)).map((f) => f.rel);
+  for (let i = 0; i < readable.length; i += 200) {
+    const text = runGit(repo, ['--literal-pathspecs', '-c', 'core.quotepath=off', 'diff', '--no-renames', '--no-color', '--no-ext-diff', '--no-textconv', '-U0', '--src-prefix=a/', '--dst-prefix=b/', ...range.args, '--', ...readable.slice(i, i + 200)]);
+    if (text === null) fail(`cannot read the content of the change in ${repo}. It may be larger than 64 MB.`);
+    parseDiff(text, files);
+  }
+  return [...files.values()].sort((a, b) => a.rel.localeCompare(b.rel));
+}
+
+function parseDiff(text, files) {
+  let file = null;
+  let oldLeft = 0;
+  let newLeft = 0;
+  let line = 0;
+  for (const row of text.split('\n')) {
+    // Count hunk lines, so content that looks like a header ("+++ x") is not taken for one.
+    if (oldLeft > 0 && row[0] === '-') {
+      oldLeft--;
+      if (file) file.removed.push(row.slice(1));
+    } else if (newLeft > 0 && row[0] === '+') {
+      newLeft--;
+      if (file) file.added.set(line, row.slice(1));
+      line++;
+    } else if (row.startsWith('--- a/') || row.startsWith('+++ b/')) file = files.get(row.slice(6).replace(/\t$/, '')) || null;
+    else {
+      const m = row.match(/^@@ -\d+(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/);
+      if (m) {
+        oldLeft = m[1] === undefined ? 1 : Number(m[1]);
+        line = Number(m[2]);
+        newLeft = m[3] === undefined ? 1 : Number(m[3]);
+      }
+    }
+  }
+}
+
+function changedContent(repo, range, rel) {
+  if (range.source === 'worktree') return readText(path.join(repo, rel));
+  const text = runGit(repo, ['show', `${range.source === 'index' ? '' : 'HEAD'}:${rel}`]);
+  return text && text.length <= MAX_BYTES ? text : '';
+}
+
+/** Things other code may rely on that the change removes. Candidates for a person to judge. */
+function breakingCandidates(files) {
+  const out = [];
+  const rules = [
+    [/(^|\/)controllers\/[^/]+\.js$/, /\bserver\.(?:get|post|use)\(\s*['"]([\w$]+)['"]/, 'route'],
+    [/(^|\/)cartridge\/(?:scripts|models)\/.+\.js$/, /^\s*(?:module\.)?exports\.([\w$]+)\s*=/, 'export'],
+    [/\.xml$/, /<attribute-definition\s[^>]*attribute-id="([^"]+)"/, 'attribute definition'],
+    [/(^|\/)rest-apis\/.+\.ya?ml$/, /^\s*operationId:\s*['"]?([\w-]+)/, 'custom API operation'],
+    [/(^|\/)hooks\.json$/, /"name"\s*:\s*"([^"]+)"/, 'hook registration'],
+  ];
+  for (const f of files) {
+    if (kindOf(f.rel, []) === 'test') continue;
+    if (f.status === 'D' && /(^|\/)cartridge\/(?!static\/)/.test(f.rel)) {
+      out.push({ file: f.rel, what: 'file deleted' });
+      continue;
+    }
+    for (const [fileRx, rx, label] of rules) {
+      if (!fileRx.test(f.rel)) continue;
+      const names = (rows) => rows.map((r) => r.match(rx)?.[1]).filter(Boolean);
+      const kept = new Set(names([...(f.added || new Map()).values()]));
+      for (const name of uniq(names(f.removed))) if (!kept.has(name)) out.push({ file: f.rel, what: `${label} "${name}" removed` });
+    }
+  }
+  return out;
+}
+
+const STAGE_SCRIPTS = {
+  commit: /^(lint(:(js|css|isml|a11y|scss))?|typecheck|format:check)$/,
+  push: /^(lint(:(js|css|isml|a11y|scss))?|typecheck|format:check|test|test:unit|unit|build|compile:(js|scss|fonts))$/,
+  pr: /^(lint(:(js|css|isml|a11y|scss))?|typecheck|format:check|test|test:unit|unit|build|compile:(js|scss|fonts)|cover|coverage|test:integration|bundlesize|test:max-file-size)$/,
+};
+
+/** Commands the project itself defines for this stage, from the package.json nearest to each changed file. */
+function projectCommands(repo, files, stage) {
+  const dirs = new Set();
+  for (const f of files) {
+    let dir = path.dirname(path.join(repo, f.rel));
+    while (dir.startsWith(repo)) {
+      const pkg = readJson(path.join(dir, 'package.json'));
+      if (pkg && pkg.scripts) {
+        dirs.add(dir);
+        break;
+      }
+      if (dir === repo) break;
+      dir = path.dirname(dir);
+    }
+  }
+  return [...dirs].sort().flatMap((dir) => {
+    const lockDir = [dir, repo].find((d) => ['pnpm-lock.yaml', 'yarn.lock', 'package-lock.json'].some((l) => fs.existsSync(path.join(d, l)))) || dir;
+    const runner = fs.existsSync(path.join(lockDir, 'pnpm-lock.yaml')) ? 'pnpm' : fs.existsSync(path.join(lockDir, 'yarn.lock')) ? 'yarn' : 'npm run';
+    const where = toPosix(path.relative(repo, dir));
+    return Object.entries(readJson(path.join(dir, 'package.json')).scripts)
+      .filter(([name, body]) => STAGE_SCRIPTS[stage].test(name) && !/no test specified/.test(String(body)))
+      .map(([name]) => ({ directory: where || '.', command: `${runner} ${name}`, note: name === 'test:integration' ? 'needs a sandbox and credentials, ask first' : '' }));
+  });
+}
+
+function toolCommands(files, cartridges) {
+  const out = [];
+  const xml = files.filter((f) => f.status !== 'D' && /\.xml$/.test(f.rel) && !/(^|\/)cartridge\//.test(f.rel)).map((f) => f.rel);
+  if (xml.length) out.push({ directory: '.', command: `b2c validate ${xml.slice(0, 5).map((x) => `"${x}"`).join(' ')}${xml.length > 5 ? ' ...' : ''}`, note: 'when the B2C CLI is installed' });
+  if (cartridges.length) out.push({ directory: '.', command: `b2c security scan ${cartridges.slice(0, 5).map((c) => `"${c}"`).join(' ')}${cartridges.length > 5 ? ' ...' : ''}`, note: 'when the B2C CLI is installed' });
+  return out;
+}
+
+function gateRepo(repo, stage, opts, state, sites, byName, config) {
+  const range = changeRange(repo, stage, opts.base);
+  if (!range) return null;
+  const files = readChange(repo, range);
+  if (!files.length) return null;
+  const ctx = ruleContext(state, sites, byName, repo);
+  const raw = [];
+  const notRead = [];
+  for (const f of files) {
+    if (f.status === 'D') continue;
+    if (NEVER_READ.test(f.rel)) {
+      if (!SAMPLE_ENV.test(f.rel)) raw.push({ rule: 'credential-file', file: f.rel, line: 0, detail: 'The file was not opened.' });
+      continue;
+    }
+    if (/(^|\/)app_storefront_base\/|(^|\/)cartridges\/modules\//.test(f.rel)) raw.push({ rule: 'base-edited', file: f.rel, line: 0, detail: '' });
+    if (kindOf(f.rel, []) === 'generated') {
+      const cartridge = f.rel.slice(0, f.rel.indexOf('/cartridge/static/') + 1);
+      if (/\.(js|css)$/.test(f.rel) && !files.some((x) => x.rel.startsWith(`${cartridge}cartridge/client/`)) && fs.existsSync(path.join(repo, cartridge, 'cartridge/client'))) raw.push({ rule: 'generated-edited', file: f.rel, line: 0, detail: '' });
+      continue;
+    }
+    if (kindOf(f.rel, ctx.headlessDirs) === 'other' && !/\.(ya?ml|properties|md|txt|sh|env\.\w+|html|css|scss)$/.test(f.rel)) continue;
+    const src = changedContent(repo, range, f.rel);
+    if (!src) {
+      if (!f.added || f.added.size) notRead.push(f.rel);
+      continue;
+    }
+    const before = f.status === 'M' && /(^|\/)controllers\/[^/]+\.js$/.test(f.rel) ? runGit(repo, ['show', `${range.source === 'index' ? 'HEAD' : range.args[0]}:${f.rel}`]) || '' : '';
+    raw.push(...scanFile(ctx, { rel: f.rel, abs: path.join(repo, f.rel) }, src, f.added ? new Set(f.added.keys()) : null, before.length > MAX_BYTES ? '' : before));
+  }
+  const changed = new Set(files.map((f) => f.rel));
+  const touches = (rel) => changed.has(rel) || [...changed].some((c) => c.startsWith(`${rel}/`));
+  const wired = wiringFindings(ctx, state).filter((f) => touches(f.file) || files.some((x) => x.status === 'D' && x.rel.startsWith(path.posix.dirname(f.file))));
+  const ignored = [];
+  const findings = [...raw, ...wired].map(describeFinding).filter((f) => {
+    const by = config.ignoreRules.includes(f.rule) ? 'gate.ignoreRules' : config.ignorePaths.some((p) => f.file.startsWith(p)) ? 'gate.ignorePaths' : null;
+    if (by) ignored.push({ rule: f.rule, file: f.file, line: f.line, by });
+    return !by;
+  }).sort(bySeverity);
+
+  const touched = state.cartridges.filter((c) => files.some((f) => path.join(repo, f.rel).startsWith(c.dir + path.sep)));
+  const code = files.filter((f) => f.status !== 'D' && ['server', 'client', 'headless'].includes(kindOf(f.rel, ctx.headlessDirs)));
+  const tests = files.filter((f) => kindOf(f.rel, ctx.headlessDirs) === 'test');
+  const manifests = files.filter((f) => /(^|\/)package\.json$/.test(f.rel) && f.added && [...f.added.values()].some((l) => /^\s*"[@\w./-]+"\s*:\s*"[~^]?\d/.test(l) && !/"version"/.test(l)));
+  const attention = [];
+  if (code.length && !tests.length) attention.push(`${code.length} code file(s) changed and no test file changed. Say which existing test covers the change, or add one.`);
+  if (manifests.length && !files.some((f) => /(package-lock\.json|yarn\.lock|pnpm-lock\.yaml)$/.test(f.rel)) && ['package-lock.json', 'yarn.lock', 'pnpm-lock.yaml'].some((l) => fs.existsSync(path.join(repo, l)))) attention.push('Dependencies changed in package.json and the lock file did not.');
+  if (files.some((f) => /\.xml$/.test(f.rel) && !/(^|\/)cartridge\//.test(f.rel))) attention.push('Import data or metadata changed. State how and when it is imported on each instance.');
+  if (ctx.longLines.length) attention.push(`Lines over ${MAX_LINE} characters were not checked, also not for secrets: ${ctx.longLines.slice(0, 5).join(', ')}${ctx.longLines.length > 5 ? ', ...' : ''}.`);
+  if (notRead.length) attention.push(`Not scanned, because the content is empty or over 768 KB: ${notRead.slice(0, 5).join(', ')}${notRead.length > 5 ? ', ...' : ''}.`);
+  return {
+    repository: path.basename(repo),
+    compared: range.label,
+    architecture: architectureOf(state, repo).map((a) => a.type),
+    files: files.map((f) => ({ file: f.rel, status: f.status, added: f.added ? f.added.size : null, removed: f.removed.length })),
+    findings,
+    ignored: [...ignored, ...ctx.suppressed],
+    reach: touched.map((c) => ({ cartridge: c.name, sites: sites.sites.filter((s) => s.cartridgePath.includes(c.name)).map((s) => s.id) })),
+    breaking: stage === 'commit' ? [] : breakingCandidates(files),
+    attention,
+    commits: range.mergeBase ? (runGit(repo, ['log', '--no-merges', '--format=%h %s', `${range.mergeBase}..HEAD`]) || '').trim().split('\n').filter(Boolean) : [],
+    notRun: [...projectCommands(repo, files, stage), ...toolCommands(files, touched.map((c) => toPosix(path.relative(repo, c.dir))))],
+  };
+}
+
+function gateCommand(opts, state, sites, byName) {
+  const stage = opts.positional[0];
+  if (!STAGES.includes(stage)) fail(`gate needs a stage: ${STAGES.join(', ')}.`);
+  const config = loadGateConfig(state.roots);
+  if (!config[stage]) return print([`# Gate: ${stage}`, '', `Turned off in ${config.file}. NOTHING WAS CHECKED.`, ''], opts, { stage, enabled: false, repositories: [] });
+  const repos = historyRepos(state.roots, null, Infinity);
+  if (!repos.length) fail('no Git repository found under the scanned folders.');
+  const results = repos.map((r) => gateRepo(r, stage, opts, state, sites, byName, config)).filter(Boolean);
+  const limit = SEVERITIES.indexOf(config.failOn);
+  const blocking = results.flatMap((r) => r.findings).filter((f) => SEVERITIES.indexOf(f.severity) <= limit).length;
+  const out = [`# Gate: ${stage}`, ''];
+  if (!results.length) out.push('No changes found for this stage.', '');
+  for (const r of results) {
+    out.push(`# ${r.repository}: ${r.files.length} file(s), ${r.compared}`, `Architecture (detected): ${r.architecture.join(', ') || 'unknown'}`, '');
+    out.push(...(r.findings.length ? printFindings(r.findings, opts.max) : ['No finding from the automated rules.', '']));
+    if (r.reach.length) {
+      out.push('## Sites reached');
+      for (const c of r.reach) out.push(`- ${c.cartridge}: ${!sites.sites.length ? 'unknown, cartridge paths are not configured' : c.sites.length === 0 ? 'no configured site path' : c.sites.length === sites.sites.length ? `EVERY configured site (${c.sites.length})` : c.sites.join(', ')}`);
+      out.push('');
+    }
+    if (r.breaking.length) out.push('## May break other code (confirm each)', ...r.breaking.slice(0, opts.max).map((b) => `- ${b.file}: ${b.what}`), ...(r.breaking.length > opts.max ? [`- ${r.breaking.length - opts.max} more.`] : []), '');
+    if (r.attention.length) out.push('## Needs an answer', ...r.attention.map((a) => `- ${a}`), '');
+    if (stage === 'pr' && r.commits.length) out.push('## Commits', ...r.commits.slice(0, opts.max).map((c) => `- ${c}`), '');
+    if (r.ignored.length) out.push('## Suppressed findings', ...r.ignored.slice(0, opts.max).map((i) => `- [${i.rule}] ${i.file}:${i.line} by ${i.by}`), '');
+    out.push('## NOT RUN by this tool', ...(r.notRun.length ? r.notRun.map((c) => `- (${c.directory}) ${c.command}${c.note ? `  [${c.note}]` : ''}`) : ['- No lint, test or build script was found in package.json.']), '');
+  }
+  out.push(`Result: ${blocking ? `BLOCKED by ${blocking} finding(s) of severity ${config.failOn} or higher` : results.length ? 'no blocking finding. This covers the automated rules only, not the commands listed as NOT RUN' : 'nothing to check'}.`, '');
+  print(out, opts, { stage, enabled: true, failOn: config.failOn, blocking, repositories: results });
+  if (blocking) process.exitCode = 1;
+}
+
+// ---------- audit: the same rules over the whole code base ----------
+
+function listHeadlessFiles(state) {
+  const files = [];
+  const walk = (dir) => {
+    let entries;
+    try {
+      entries = fs.readdirSync(dir, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const e of entries) {
+      const full = path.join(dir, e.name);
+      if (e.isDirectory()) {
+        if (!SKIP_DIRS.has(e.name) && !isCartridgeDir(full, e.name)) walk(full);
+      } else if (e.isFile() && /\.[cm]?[jt]sx?$/.test(e.name) && files.length < MAX_FILES) files.push(full);
+    }
+  };
+  for (const p of state.packages) {
+    const pkg = readJson(p.file);
+    if (pkg && Object.keys({ ...pkg.dependencies, ...pkg.devDependencies }).some((n) => /^@salesforce\/(pwa-kit-|storefront-next-)/.test(n))) walk(path.dirname(p.file));
+  }
+  return uniq(files);
+}
+
+function auditCommand(opts, state, sites, byName) {
+  const area = opts.positional[0];
+  if (area && !AREAS.includes(area)) fail(`audit takes one of: ${AREAS.join(', ')}. Leave it out for all.`);
+  const base = state.roots.length === 1 ? state.roots[0] : process.cwd();
+  const ctx = ruleContext(state, sites, byName, base);
+  const reference = new Set(['app_storefront_base', 'modules']);
+  const targets = [
+    ...state.cartridges.filter((c) => !reference.has(c.name)).flatMap((c) => [...c.files.values(), ...['steptypes.json', 'package.json', 'caches.json', 'hooks.json'].map((f) => path.join(c.dir, f)).filter((f) => fs.existsSync(f))]),
+    ...listHeadlessFiles(state),
+  ];
+  const raw = [];
+  let read = 0;
+  for (const abs of uniq(targets)) {
+    if (!/\.(js|ds|isml|json|ya?ml|properties|[cm]?[jt]sx?)$/.test(abs)) continue;
+    const src = readText(abs);
+    if (!src) continue;
+    read++;
+    raw.push(...scanFile(ctx, { rel: ctx.relOf(abs), abs }, src, null));
+  }
+  raw.push(...wiringFindings(ctx, state));
+  const findings = raw.map(describeFinding).filter((f) => !area || f.area === area).sort(bySeverity);
+  const counts = Object.fromEntries(SEVERITIES.map((s) => [s, findings.filter((f) => f.severity === s).length]));
+  const skipped = state.cartridges.filter((c) => reference.has(c.name)).map((c) => c.name);
+  const out = [`# Audit: ${area || 'all areas'}`, '', `Files read: ${read}. Findings: ${SEVERITIES.map((s) => `${counts[s]} ${s}`).join(', ')}.`];
+  if (skipped.length) out.push(`Reference code left out: ${skipped.join(', ')}.`);
+  if (state.truncated) out.push(`The scan stopped after ${MAX_FILES} files. Narrow --root for complete results.`);
+  if (ctx.longLines.length) out.push(`Lines over ${MAX_LINE} characters were not checked in ${ctx.longLines.length} file(s), first ${ctx.longLines[0]}.`);
+  out.push('Each finding is a pattern match and a lead. Read the code before you report it as a defect.', '', ...printFindings(findings, opts.max));
+  if (ctx.suppressed.length) out.push(`Suppressed by a compass-ignore comment: ${ctx.suppressed.length}.`, '');
+  return print(out, opts, { area: area || 'all', filesRead: read, counts, skipped, suppressed: ctx.suppressed, longLines: ctx.longLines, findings });
+}
+
+// ---------- deps: how cartridges depend on each other ----------
+
+function depsCommand(opts, state, sites, byName) {
+  const edges = new Map();
+  const noBase = [];
+  for (const c of state.cartridges) {
+    for (const [rel, file] of c.files) {
+      if (!/\.(js|ds)$/.test(rel) || /^(static|client)\//.test(rel)) continue;
+      const src = readText(file);
+      for (const m of src.matchAll(/require\(\s*['"]([A-Za-z]\w*)\/cartridge\/[^'"]+['"]\s*\)/g)) {
+        if (m[1] === c.name) continue;
+        const key = `${c.name}>${m[1]}`;
+        if (!edges.has(key)) edges.set(key, { from: c.name, to: m[1], uses: [] });
+        edges.get(key).uses.push(`${toPosix(path.relative(c.root, file))}:${lineOf(src, m.index)}`);
+      }
+      if (/module\.superModule/.test(src)) {
+        const without = sites.sites.filter((s) => {
+          const at = s.cartridgePath.indexOf(c.name);
+          const right = s.cartridgePath.slice(at + 1);
+          return at >= 0 && right.every((n) => byName.has(n) && !byName.get(n).files.has(rel));
+        }).map((s) => s.id);
+        if (without.length) noBase.push({ cartridge: c.name, file: toPosix(path.relative(c.root, file)), sites: without });
+      }
+    }
+  }
+  const list = [...edges.values()].sort((a, b) => a.from.localeCompare(b.from) || a.to.localeCompare(b.to));
+  for (const e of list) {
+    e.inCode = byName.has(e.to);
+    e.sitesWithout = sites.sites.filter((s) => s.cartridgePath.includes(e.from) && !s.cartridgePath.includes(e.to)).map((s) => s.id);
+  }
+  const next = new Map();
+  for (const e of list) next.set(e.from, [...(next.get(e.from) || []), e.to]);
+  const cycles = new Map();
+  const visit = (name, trail) => {
+    const at = trail.indexOf(name);
+    if (at >= 0) {
+      const loop = trail.slice(at);
+      cycles.set([...loop].sort().join('>'), [...loop, name]);
+      return;
+    }
+    if (trail.length > 12) return;
+    for (const to of next.get(name) || []) visit(to, [...trail, name]);
+  };
+  for (const name of next.keys()) visit(name, []);
+  const data = { pathSource: sites.source, dependencies: list, cycles: [...cycles.values()], superModuleWithoutBase: noBase };
+  const out = ['# Cartridge dependencies by name', '', `Cartridge paths: ${sites.sites.length ? sites.source : 'NOT CONFIGURED'}.`, 'Only requires that name a cartridge are listed. Requires that start with */ follow the cartridge path instead.', ''];
+  for (const e of list.slice(0, opts.max)) {
+    out.push(`- ${e.from} -> ${e.to} (${e.uses.length} use(s), first ${e.uses[0]})${e.inCode ? '' : '  NOT in the scanned code'}${e.sitesWithout.length ? `  not on the path of: ${e.sitesWithout.join(', ')}` : ''}`);
+  }
+  if (list.length > opts.max) out.push(`- ${list.length - opts.max} more. Use --max or --json.`);
+  if (!list.length) out.push('- None found.');
+  out.push('', '## Cycles', ...(data.cycles.length ? data.cycles.map((c) => `- ${c.join(' -> ')}`) : ['- None found.']));
+  out.push('', '## module.superModule without a lower copy', ...(noBase.length ? noBase.slice(0, opts.max).map((n) => `- ${n.cartridge}  ${n.file}  on ${n.sites.join(', ')}. superModule has nothing to load there.`) : [sites.sites.length ? '- None found.' : '- Needs cartridge paths.']), '');
+  return print(out, opts, data);
 }
 
 // ---------- commands ----------
@@ -1465,6 +2181,10 @@ function main() {
     out.push('');
     return print(out, opts, data);
   }
+
+  if (opts.command === 'gate') return gateCommand(opts, state, sites, byName);
+  if (opts.command === 'audit') return auditCommand(opts, state, sites, byName);
+  if (opts.command === 'deps') return depsCommand(opts, state, sites, byName);
 
   if (opts.command === 'metadata') {
     if (!opts.find) fail('metadata needs --find <id>, for example --find c_giftMessage or --find Product.c_giftMessage.');

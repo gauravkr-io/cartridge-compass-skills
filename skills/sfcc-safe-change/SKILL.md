@@ -1,10 +1,10 @@
 ---
 name: sfcc-safe-change
-description: Plan and make a code change in a Salesforce B2C Commerce (SFCC) project the safe way. Gives the ordered checks to run before writing code, the priority between project conventions and official guidance, the correct SFRA extension pattern (extend, append, prepend, replace, superModule, template override), and how to validate. Use when implementing a feature, fixing a bug, adding or overriding a controller, route, model, script, template, hook or form in an existing SFCC codebase, or when the user asks "where should this code go", "how do I override this", "add this to checkout", or "fix this in the storefront".
+description: Plan and make a code change in a Salesforce B2C Commerce (SFCC) project the safe way. Gives the ordered checks to run before writing code, the priority between project conventions and official guidance, the correct SFRA extension pattern (extend, append, prepend, replace, superModule, template override), and how to validate. Use when planning or implementing a feature, fixing a bug, adding or overriding a controller, route, model, script, template, hook or form in an existing SFCC codebase, or when the user asks "where should this code go", "how do I override this", "add this to checkout", or "fix this in the storefront".
 license: Proprietary. LICENSE.txt has complete terms
 metadata:
   author: cartridge-compass
-  version: "2.0.0"
+  version: "3.0.0"
 ---
 
 # Make a safe change in an SFCC project
@@ -59,8 +59,23 @@ A controller file that does not call `server.extend(module.superModule)` hides e
 
 For how a platform feature works, such as hooks, custom APIs, job steps or metadata, Salesforce's official skills cover the feature itself. Hand off to them using [references/official-skills.md](references/official-skills.md), then return here for the checks above.
 
+For how to write the code itself, use sfcc-cartridge-build (routes, templates, forms, services, jobs), sfcc-scapi or sfcc-headless-build. For tests, use sfcc-testing.
+
 For SiteGenesis controllers or pipelines, stop and use the sfcc-legacy skill. SFRA patterns do not work there.
-For a headless storefront, use the sfcc-cross-repo skill. Cartridge rules do not apply to React code.
+For a headless storefront, use sfcc-headless-build, and sfcc-cross-repo when the back end changes too. Cartridge rules do not apply to React code.
+
+## When the user asks for a plan only
+
+Stop before writing code and hand over a plan that another developer could follow:
+
+1. Goal, and what is out of scope
+2. Sites reached, and the running copy of each file to change
+3. What exists and is reused, with file names
+4. Steps in order. Each one small enough to review, with its test
+5. Changes outside the code: metadata, preferences, services, jobs, other repositories, and the release order
+6. Risks with a way back, and the questions only the user can answer
+
+For large work, offer two options at most and recommend one.
 
 ## Validate
 
@@ -69,6 +84,8 @@ For a headless storefront, use the sfcc-cross-repo skill. Cartridge rules do not
 - If the change touches server-side code, `b2c security scan <cartridge>` is a local, read-only check when the CLI has it.
 - Re-run sfcc-what-runs for the route or file you changed and confirm your copy is in the result for the intended sites.
 - Deploying, activating a code version, importing data and running jobs change an instance. Follow the sfcc-instance-safety skill and ask first.
+
+If a skill named here is not installed, do that step yourself from its description and say so.
 
 ## Report
 

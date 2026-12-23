@@ -4,7 +4,7 @@ description: Optional shared team memory for a Salesforce B2C Commerce (SFCC) pr
 license: Proprietary. LICENSE.txt has complete terms
 metadata:
   author: cartridge-compass
-  version: "2.0.0"
+  version: "3.0.0"
 ---
 
 # Shared team context
@@ -99,3 +99,5 @@ Ask: "Would you like to enable shared team context for this project?" If no, sto
 - `context check` warns when the log or project file passes its limit. Propose consolidating old entries as in the format reference, only with approval, never by deleting silently.
 - After a Git merge, run `context check`. Report duplicate entries and conflict markers to the developer. Do not choose a side.
 - Concurrent updates are normal. The log is appended at the end and merged with both sides kept.
+
+If a skill named here is not installed, do that step yourself from its description and say so.

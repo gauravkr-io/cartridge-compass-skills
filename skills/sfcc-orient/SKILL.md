@@ -4,7 +4,7 @@ description: Map a Salesforce B2C Commerce (SFCC) workspace before working in it
 license: Proprietary. LICENSE.txt has complete terms
 metadata:
   author: cartridge-compass
-  version: "2.0.0"
+  version: "3.0.0"
 ---
 
 # Orient in an SFCC workspace
@@ -35,7 +35,7 @@ When several repositories sit side by side, use the folder that contains them as
 3. If the overview says cartridge paths are not configured, look for them in this order and stop at the first that works:
    - a site list the user can provide as JSON (see "Site configuration")
    - `sites/<site-id>/site.xml` in import data in the repositories, which the script reads by itself
-   - `b2c sites cartridges list --site-id <id>` when the B2C CLI and a sandbox are available. It is read-only
+   - the B2C CLI, when it is configured (see "Paths from the B2C CLI")
    - ask the user to copy the paths from Business Manager
 4. Write the orientation brief below into your reply before doing anything else.
 
@@ -81,6 +81,17 @@ The script looks for `docs/ai/site-map.json` or `compass.sites.json` under a roo
 
 `cartridgePath` may be a colon-separated string or an array. `businessManager` is optional. Never invent a path to fill this file.
 
+## Paths from the B2C CLI
+
+When the B2C CLI is configured, the user does not need a sites file. Use this when no paths are configured, or when the user asks for the CLI. Both commands are read-only:
+
+1. `b2c sites list --json`. The site IDs are in `data[].id`.
+2. `b2c sites cartridges list --site-id <id> --json` for each site the task needs. Use `siteId` and `cartridges` from the answer. `--bm` gives the Business Manager path.
+3. Write the result in the format above to a file in the system's temporary folder, not into the project.
+4. Add `--sites <that file>` to every `compass.mjs` command in this session, also in other skills. The script never contacts an instance by itself.
+
+Say which instance the paths come from (`b2c setup inspect` shows the hostname), because a sandbox can differ from production. If a command fails, report the error, do not guess a path, and continue with the next source. The user can find setup help in the B2C CLI setup guide of this package. Never open `.env` or `dw.json`, and never print a token. Save `compass.sites.json` in the project only when the user asks.
+
 ## Rules
 
 - Never assume an SFCC project is SFRA. Decide from evidence.
@@ -90,3 +101,5 @@ The script looks for `docs/ai/site-map.json` or `compass.sites.json` under a roo
 - Architecture signatures are in [references/architecture-signals.md](references/architecture-signals.md). Read it only when detection is unclear.
 - A `commerce-app` result means the repository holds a Commerce App Package. Its cartridges are on no site path until the app is installed, so "on no configured path" is expected for them.
 - For platform how-to questions, hand off to Salesforce's official skills. The table is in the sfcc-safe-change skill, in `references/official-skills.md`.
+
+If a skill named here is not installed, do that step yourself from its description and say so.
