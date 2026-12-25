@@ -5,7 +5,7 @@
 **Know what runs. Change what you mean. Ship what you checked.**
 
 [![CI](https://github.com/gauravkr-io/cartridge-compass-skills/actions/workflows/ci.yml/badge.svg)](https://github.com/gauravkr-io/cartridge-compass-skills/actions/workflows/ci.yml)
-[![License: commercial](https://img.shields.io/badge/license-commercial-lightgrey.svg)](LICENSE.txt)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE.txt)
 ![Node.js 18.17+](https://img.shields.io/badge/node-%3E%3D18.17-brightgreen.svg)
 ![Agent Skills format](https://img.shields.io/badge/format-Agent%20Skills-blue.svg)
 
@@ -363,6 +363,6 @@ Bug reports and suggestions are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md)
 
 ## License and trademarks
 
-Commercial license. All rights reserved. See [LICENSE.txt](LICENSE.txt). Viewing the source does not grant a license. Copies obtained while version 1.0.1 was published under the MIT license keep those terms.
+Open source under the [MIT License](LICENSE.txt). You can use, change and share it for free, including in commercial work. Keep the copyright and license text with any copy you pass on.
 
 Not affiliated with or endorsed by Salesforce or Anthropic. Salesforce, Commerce Cloud and Claude are trademarks of their respective owners.

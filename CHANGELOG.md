@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.0.2 (2026-12-25)
+
+- License changed from commercial to MIT. You can use, change and share the skills for free, including in commercial work and in public repositories. Version 3.0.2 onward is open source.
+- README, SETUP, CONTRIBUTING, the CI guide and the skill metadata match the new license. Pull requests are welcome.
+- Commands, options and rules are the same as in 3.0.1. Run the installer again to get the new license text.
+
 ## 3.0.1 (2026-12-23)
 
 Corrections to documentation and skill text. Commands, options and rules are the same as in 3.0.0. Run the installer again to get the new skill text.

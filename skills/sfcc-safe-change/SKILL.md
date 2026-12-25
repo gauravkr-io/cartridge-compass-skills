@@ -1,10 +1,10 @@
 ---
 name: sfcc-safe-change
 description: Plan and make a code change in a Salesforce B2C Commerce (SFCC) project the safe way. Gives the ordered checks to run before writing code, the priority between project conventions and official guidance, the correct SFRA extension pattern (extend, append, prepend, replace, superModule, template override), and how to validate. Use when planning or implementing a feature, fixing a bug, adding or overriding a controller, route, model, script, template, hook or form in an existing SFCC codebase, or when the user asks "where should this code go", "how do I override this", "add this to checkout", or "fix this in the storefront".
-license: Proprietary. LICENSE.txt has complete terms
+license: MIT
 metadata:
   author: cartridge-compass
-  version: "3.0.1"
+  version: "3.0.2"
 ---
 
 # Make a safe change in an SFCC project

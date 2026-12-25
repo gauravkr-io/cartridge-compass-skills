@@ -1,10 +1,10 @@
 ---
 name: sfcc-ocapi
 description: Maintain existing Open Commerce API (OCAPI) integrations in Salesforce B2C Commerce (SFCC) and plan their move to SCAPI. OCAPI is deprecated since April 2026. Covers Shop and Data API usage inventory, versions, hooks shared with SCAPI, locking and a step-by-step migration. Use when code calls /dw/shop or /dw/data, on OCAPI settings or faults, or when the user asks to replace or migrate OCAPI.
-license: Proprietary. LICENSE.txt has complete terms
+license: MIT
 metadata:
   author: cartridge-compass
-  version: "3.0.1"
+  version: "3.0.2"
 ---
 
 # Maintain and migrate OCAPI

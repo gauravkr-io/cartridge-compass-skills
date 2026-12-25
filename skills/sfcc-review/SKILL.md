@@ -1,10 +1,10 @@
 ---
 name: sfcc-review
 description: Review Salesforce B2C Commerce (SFCC) code changes for the mistakes that are specific to the platform: edits to the copy of a file that does not run, changes to shared cartridges that reach unintended sites, server.replace that drops security middleware, hooks that return a value and silence later hooks, double side effects from server.append, unverified or deprecated dw.* APIs, new OCAPI usage, edits to base or vendor cartridges, hardcoded site values and exposed credentials. Use when reviewing a pull request, a diff or a proposed change in an SFCC project, when the user asks "review this", "is this change safe", "check my SFRA code", or before approving your own change.
-license: Proprietary. LICENSE.txt has complete terms
+license: MIT
 metadata:
   author: cartridge-compass
-  version: "3.0.1"
+  version: "3.0.2"
 ---
 
 # Review an SFCC change

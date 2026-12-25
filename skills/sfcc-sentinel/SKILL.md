@@ -1,10 +1,10 @@
 ---
 name: sfcc-sentinel
 description: Checkpoint for a Salesforce B2C Commerce (SFCC) change before it is committed, pushed or opened as a pull request. Runs read-only checks on the diff, runs the lint, tests and build the project defines, separates verified findings from advice, and drafts the PR description. Use when the user says "ready to commit", "check before I push", "pre-commit", "pre-push", "prepare the PR", or asks to commit SFCC work.
-license: Proprietary. LICENSE.txt has complete terms
+license: MIT
 metadata:
   author: cartridge-compass
-  version: "3.0.1"
+  version: "3.0.2"
 ---
 
 # Sentinel: checks before commit, push and pull request

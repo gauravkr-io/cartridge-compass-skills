@@ -1,10 +1,10 @@
 ---
 name: sfcc-what-runs
 description: Find which code actually runs in a Salesforce B2C Commerce (SFCC) project, per site, when several cartridges provide the same thing. Resolves a controller route (Cart-Show), a template, a script or model module, and hook registrations against the cartridge path of every site at once, and groups sites that share the same answer. Use when the user asks "which Cart-Show runs on site X", "why is my override or change not taking effect", "which cartridge wins", "does this differ between sites or brands", "which hooks run for this extension point", "is this template overridden", or before editing any controller, template, script or hook that exists in more than one cartridge.
-license: Proprietary. LICENSE.txt has complete terms
+license: MIT
 metadata:
   author: cartridge-compass
-  version: "3.0.1"
+  version: "3.0.2"
 ---
 
 # What runs, on which site

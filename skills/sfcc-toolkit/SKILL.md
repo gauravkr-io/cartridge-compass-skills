@@ -1,10 +1,10 @@
 ---
 name: sfcc-toolkit
 description: Configure this SFCC skill set itself: list the sfcc skills, turn single skills or whole profiles (SFRA, headless, hybrid, legacy) on or off for a project or for all projects, toggle SCAPI and OCAPI separately, and set the rules of the commit, push and pull request gate. Use when the user asks which sfcc skills exist, wants to enable, disable or recommend skills, or wants to change or ignore a gate rule.
-license: Proprietary. LICENSE.txt has complete terms
+license: MIT
 metadata:
   author: cartridge-compass
-  version: "3.0.1"
+  version: "3.0.2"
 ---
 
 # Configure the toolkit

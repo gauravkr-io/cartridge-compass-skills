@@ -1,10 +1,10 @@
 ---
 name: sfcc-explain
 description: Explain how existing Salesforce B2C Commerce (SFCC) code works and write documentation from it. Traces a flow end to end across routes, templates, client scripts, models, hooks, services, jobs, SCAPI calls and React components, extracts the business rules, and separates facts from assumptions. Use when the user asks "how does this work", "walk me through checkout", "what are the rules for X", "explain this file", or wants technical documentation.
-license: Proprietary. LICENSE.txt has complete terms
+license: MIT
 metadata:
   author: cartridge-compass
-  version: "3.0.1"
+  version: "3.0.2"
 ---
 
 # Explain and document SFCC code

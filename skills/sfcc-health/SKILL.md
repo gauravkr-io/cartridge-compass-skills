@@ -1,10 +1,10 @@
 ---
 name: sfcc-health
 description: Assess the condition of a Salesforce B2C Commerce (SFCC) code base and plan improvement: cartridge dependencies and cycles, broken hooks and custom API wiring, configuration problems, copied base files, duplicate code, dead cartridges, deprecated APIs, technical debt and refactoring steps. Use when the user asks for a health check, technical debt list, dependency map, configuration validation, upgrade readiness, or what to refactor or clean up first.
-license: Proprietary. LICENSE.txt has complete terms
+license: MIT
 metadata:
   author: cartridge-compass
-  version: "3.0.1"
+  version: "3.0.2"
 ---
 
 # Code base health, debt and refactoring

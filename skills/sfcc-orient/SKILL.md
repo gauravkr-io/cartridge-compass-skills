@@ -1,10 +1,10 @@
 ---
 name: sfcc-orient
 description: Map a Salesforce B2C Commerce (SFCC) workspace before working in it. Finds the repositories, the architecture of each one (SFRA, SiteGenesis controllers, pipelines, SCAPI custom APIs, PWA Kit, Storefront Next, integrations), the sites and cartridge paths that are configured, and what is NOT configured. Use at the start of any SFCC task in an unfamiliar project, when the user asks "what is this project", "is this SFRA or SiteGenesis", "which repo owns this", "how is this codebase structured", when onboarding a developer, or before a change that may touch more than one cartridge, site or repository.
-license: Proprietary. LICENSE.txt has complete terms
+license: MIT
 metadata:
   author: cartridge-compass
-  version: "3.0.1"
+  version: "3.0.2"
 ---
 
 # Orient in an SFCC workspace

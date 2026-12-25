@@ -1,10 +1,10 @@
 ---
 name: sfcc-scapi
 description: Choose, call, extend and secure the Salesforce Commerce API (SCAPI) in SFCC projects: Shopper and Admin APIs, SLAS login, scopes, hooks on API endpoints, custom APIs, limits, caching and error handling. Use when code calls or extends SCAPI, when writing schema.yaml or api.json, on 401, 403, 429, 503 or 504 responses, or when the user asks which API to use or how to add a field to a response.
-license: Proprietary. LICENSE.txt has complete terms
+license: MIT
 metadata:
   author: cartridge-compass
-  version: "3.0.1"
+  version: "3.0.2"
 ---
 
 # Work with SCAPI

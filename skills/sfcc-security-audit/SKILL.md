@@ -1,10 +1,10 @@
 ---
 name: sfcc-security-audit
 description: Audit a Salesforce B2C Commerce (SFCC) code base for security problems with evidence: missing CSRF and login checks, access to other shoppers data, injection, unsafe output, open redirects, secrets, payment and personal data, SLAS and API scopes, custom APIs, webhooks, browser code. Use when the user asks for a security review or audit, before a launch or penetration test, or whether an endpoint, integration or storefront is secure.
-license: Proprietary. LICENSE.txt has complete terms
+license: MIT
 metadata:
   author: cartridge-compass
-  version: "3.0.1"
+  version: "3.0.2"
 ---
 
 # Security audit

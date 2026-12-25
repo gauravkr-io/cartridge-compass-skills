@@ -1,10 +1,10 @@
 ---
 name: sfcc-cartridge-build
 description: Build server-side Salesforce B2C Commerce (SFCC) features in cartridges: SFRA controllers, middleware, ISML, models and decorators, forms, web services, hooks, jobs, custom objects and caching, also as the back end of a headless storefront. Use when the user asks to add a route, page, form, model, integration, job step, custom object or new cartridge, or to connect an external service in SFRA.
-license: Proprietary. LICENSE.txt has complete terms
+license: MIT
 metadata:
   author: cartridge-compass
-  version: "3.0.1"
+  version: "3.0.2"
 ---
 
 # Build in cartridges
