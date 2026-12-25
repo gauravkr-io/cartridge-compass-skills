@@ -127,10 +127,10 @@ claude plugin install compass-skills@cartridge-compass-skills
 
 | Choice | When |
 |---|---|
-| Commit the skills folder | Your team should all get the skills, and your license covers the team |
-| Add the folder to `.gitignore` | You use the skills alone, or the repository is public |
+| Commit the skills folder | Your team should all get the skills |
+| Add the folder to `.gitignore` | You use the skills alone |
 
-Never commit the skills to a public repository. The license does not allow redistribution.
+The MIT License allows both, in private and public repositories. Keep the `LICENSE.txt` in each skill folder.
 
 ## 6. Site cartridge paths (Optional, strongly recommended for multi-site projects)
 

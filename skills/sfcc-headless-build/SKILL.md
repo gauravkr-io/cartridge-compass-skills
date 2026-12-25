@@ -1,10 +1,10 @@
 ---
 name: sfcc-headless-build
 description: Build and change headless Salesforce B2C Commerce (SFCC) storefronts: PWA Kit on Managed Runtime, and the hand-off to Storefront Next. Covers page and component overrides, data fetching with commerce-sdk-react, state, server rendering, SEO, caching, basket, checkout and payment. Use when working in a PWA Kit or Composable Storefront project, on hydration, routing, proxy or Managed Runtime questions.
-license: Proprietary. LICENSE.txt has complete terms
+license: MIT
 metadata:
   author: cartridge-compass
-  version: "3.0.1"
+  version: "3.0.2"
 ---
 
 # Build a headless storefront

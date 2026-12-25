@@ -1,10 +1,10 @@
 ---
 name: sfcc-team-context
 description: Optional shared team memory for a Salesforce B2C Commerce (SFCC) project. A small, Git-shared engineering context that records why work was done, so each developer's agent understands earlier decisions, features and constraints. Finds or creates the context folder with the developer's approval, reads the relevant entries before a task, and after a finished task proposes one compact entry for the developer to approve. Writes nothing without approval. Use when the user asks to set up, read, update or turn off team context, shared context, an engineering log or AI-context, and when compass.context.local.json in the project root has "enabled" set to true. Otherwise do nothing and do not mention it.
-license: Proprietary. LICENSE.txt has complete terms
+license: MIT
 metadata:
   author: cartridge-compass
-  version: "3.0.1"
+  version: "3.0.2"
 ---
 
 # Shared team context

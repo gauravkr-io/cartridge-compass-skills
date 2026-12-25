@@ -1,10 +1,10 @@
 ---
 name: sfcc-blast-radius
 description: Work out what a code change will affect in a Salesforce B2C Commerce (SFCC) project before making it. Reports which sites and brands include the cartridge, on which sites the file is active, shadowed or running as a base, and what depends on it (requires, template includes, route references, hook and job step registrations). Use before editing a shared, core, base or integration cartridge, anything in checkout, payment, basket, order or pricing, a hooks.json, a job step, a service or metadata, when the user asks "what breaks if I change this", "which sites does this affect", "is it safe to change", or when reviewing a pull request that touches shared code.
-license: Proprietary. LICENSE.txt has complete terms
+license: MIT
 metadata:
   author: cartridge-compass
-  version: "3.0.1"
+  version: "3.0.2"
 ---
 
 # Blast radius before a change

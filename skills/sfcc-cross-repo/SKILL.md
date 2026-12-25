@@ -1,10 +1,10 @@
 ---
 name: sfcc-cross-repo
 description: Reason across several repositories in a Salesforce B2C Commerce (SFCC) project: storefront cartridges, shared or core cartridges, integration cartridges, legacy code, build and deployment repositories, and a headless storefront (PWA Kit or Storefront Next) that depends on hooks and SCAPI custom APIs implemented in cartridge repositories. Use when a task spans more than one repository, when the code you need is not in the current repository, when a headless front end and SFCC back end must change together, when the user asks "which repo owns this", "where is this implemented", "what does the storefront depend on in the back end", or when setting up a repository map for a team.
-license: Proprietary. LICENSE.txt has complete terms
+license: MIT
 metadata:
   author: cartridge-compass
-  version: "3.0.1"
+  version: "3.0.2"
 ---
 
 # Work across repositories

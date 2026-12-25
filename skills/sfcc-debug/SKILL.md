@@ -1,10 +1,10 @@
 ---
 name: sfcc-debug
 description: Find the root cause of a defect in Salesforce B2C Commerce (SFCC) before changing code: cartridge, SFRA, SiteGenesis, PWA Kit, SCAPI, custom API, hook, job, cache or configuration problems. Works from symptoms, logs and request IDs to a proven cause. Use when something is broken, an error appears in the logs, a page fails on one site only, a change has no effect, or the user asks why something happens or for a root cause analysis.
-license: Proprietary. LICENSE.txt has complete terms
+license: MIT
 metadata:
   author: cartridge-compass
-  version: "3.0.1"
+  version: "3.0.2"
 ---
 
 # Debug SFCC problems

@@ -1,10 +1,10 @@
 ---
 name: sfcc-testing
 description: Decide and write tests for Salesforce B2C Commerce (SFCC) code: SFRA unit and integration tests with mocha, proxyquire and dw mocks, PWA Kit component tests with jest and msw, SCAPI custom API and hook tests, regression scenarios, coverage gaps and test data. Use when the user asks to add or fix tests, mock dw classes, judge test coverage, list edge cases, or plan regression testing for an SFCC change.
-license: Proprietary. LICENSE.txt has complete terms
+license: MIT
 metadata:
   author: cartridge-compass
-  version: "3.0.1"
+  version: "3.0.2"
 ---
 
 # Test SFCC code

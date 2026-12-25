@@ -1,6 +1,6 @@
 # Contributing
 
-This is a commercially licensed product. Bug reports, corrections and suggestions are welcome. Code contributions are accepted by agreement only, so open an issue before sending a pull request.
+This project is open source under the [MIT License](LICENSE.txt). Bug reports, corrections, suggestions and pull requests are welcome. For a larger change, open an issue first. Contributions are published under the same license.
 
 ## Ground rules
 

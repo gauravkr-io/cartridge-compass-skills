@@ -1,10 +1,10 @@
 ---
 name: sfcc-instance-safety
 description: Guard rails for anything that touches a Salesforce B2C Commerce (SFCC) instance from an AI coding agent: deploying or activating code, running or importing jobs, WebDAV uploads, changing cartridge paths, preferences, users or roles, replication, sandbox lifecycle, Managed Runtime bundles and MCP tools that write. Separates read-only commands from state-changing ones, requires explicit approval for the latter, and protects credential files. Use before running any b2c CLI command or B2C MCP tool, when the user asks to deploy, upload, activate, import, replicate, run a job or change instance configuration, and whenever a task could read dw.json, .env files, keys or certificates.
-license: Proprietary. LICENSE.txt has complete terms
+license: MIT
 metadata:
   author: cartridge-compass
-  version: "3.0.1"
+  version: "3.0.2"
 ---
 
 # Instance and credential safety

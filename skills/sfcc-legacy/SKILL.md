@@ -1,10 +1,10 @@
 ---
 name: sfcc-legacy
 description: Work safely in legacy Salesforce B2C Commerce (SFCC) code: SiteGenesis JavaScript Controllers (SGJC, guard.ensure, app.getView, app.getModel, app.getForm), pipelines (XML flows, pipelets, .ds scripts), and hybrid projects where SiteGenesis and SFRA cartridges share a site path. Covers reading and changing SGJC code without applying SFRA patterns, deciding which implementation is live when both exist, proving whether legacy code is still reachable before removing it, and planning migration. Use when a file uses guard or the app facade, lives in app_storefront_controllers, app_storefront_core or a pipelines folder, or when the user mentions SiteGenesis, SGJC, pipelines, legacy controllers, hybrid, migration to SFRA, or dead code cleanup.
-license: Proprietary. LICENSE.txt has complete terms
+license: MIT
 metadata:
   author: cartridge-compass
-  version: "3.0.1"
+  version: "3.0.2"
 ---
 
 # Legacy and hybrid SFCC code

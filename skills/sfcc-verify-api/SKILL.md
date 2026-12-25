@@ -1,10 +1,10 @@
 ---
 name: sfcc-verify-api
 description: Stop invented or outdated platform usage in Salesforce B2C Commerce (SFCC) code. A verification protocol for dw.* Script API classes and methods, hook extension points, OCAPI and SCAPI endpoints, custom API contracts, metadata and import XML, Business Manager settings, cartridge paths and site IDs, with the OCAPI deprecation rule. Use before writing or approving code that calls a dw.* API, registers a hook, calls or defines an API endpoint, or writes metadata XML, when the user asks "does this API exist", "is this deprecated", "what is the SCAPI equivalent", or whenever you are about to rely on memory for an SFCC name, signature or setting.
-license: Proprietary. LICENSE.txt has complete terms
+license: MIT
 metadata:
   author: cartridge-compass
-  version: "3.0.1"
+  version: "3.0.2"
 ---
 
 # Verify before you write

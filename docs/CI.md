@@ -67,7 +67,7 @@ jobs:
 Adjust these to your project:
 
 - `site_template` is the folder that holds your import data. Pass any folder or file.
-- The impact step needs the script on the runner, so the installed skills must be in the repository. The license allows this in private repositories shared with your team, and not in a public one. See step 5 of [SETUP.md](../SETUP.md). In a public repository, skip this step. The first two checks do not need this package.
+- The impact step needs the script on the runner, so the installed skills must be in the repository. See step 5 of [SETUP.md](../SETUP.md). The first two checks do not need this package.
 - Site-by-site answers need cartridge paths. Commit `compass.sites.json`, or keep `sites/<id>/site.xml` import data in the repository (see "Tell it about your sites" in the README). Without them, the report lists candidates and says that precedence is unknown.
 - The step prints to the job summary and never fails the build. A reviewer reads it. Add your own rule if you want a gate, for example failing when a change reaches every configured site.
 

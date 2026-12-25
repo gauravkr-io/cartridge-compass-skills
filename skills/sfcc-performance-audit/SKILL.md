@@ -1,10 +1,10 @@
 ---
 name: sfcc-performance-audit
 description: Audit Salesforce B2C Commerce (SFCC) performance from code and from measurements the user provides: page and SCAPI caching, remote includes, service calls and timeouts, catalog loops, transactions, jobs, quotas, PWA Kit rendering, bundle size and CDN hit ratio. Use when pages, checkout, APIs or jobs are slow, before a sale or peak event, on quota or timeout errors, or when the user asks what to optimize first.
-license: Proprietary. LICENSE.txt has complete terms
+license: MIT
 metadata:
   author: cartridge-compass
-  version: "3.0.1"
+  version: "3.0.2"
 ---
 
 # Performance audit
